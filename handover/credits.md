@@ -1,26 +1,32 @@
-# Credits and licences
-
-**Title screen, always visible:** `Map data © OpenStreetMap contributors`, linked to https://www.openstreetmap.org/copyright. On the city map and on the share card, `© OpenStreetMap` in a corner of the map.
+# Make Way Dhaka credits and licences
 
 ## Map
 
-- Roads, hospitals, pumps, railway, water and place names © OpenStreetMap contributors, under the Open Database Licence 1.0. Extract of 20 December 2026 through the Overpass API. The queries are in `handover/data/source/*.overpassql`.
-- `graph.json`, `places.json`, `rails.json` and `ground.bin` are a database made from it, so **they are under the same licence**. Say so on the credits screen and link to the files. Publishing the repo does that. The game's code and art are not affected.
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Roads, hospitals, pumps, railways, water and place names come from the 20 December 2026 Overpass extract. The [source queries](data/source/) describe the extract.
 
-## Words for the credits screen
+The game’s derived map database is available under the [Open Database Licence 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Download [graph.json](../public/world/graph.json), [places.json](../public/world/places.json), [rails.json](../public/world/rails.json) and [ground.bin](../public/world/ground.bin). The ground file is gzip compressed. This licence covers the map database only.
 
-> Hospitals, roads and neighbourhoods are real. Queues, full beds, people, crashes and prices are made up. This game is no guide to where to take someone who is ill. In Bangladesh, call 999.
+Hospitals, roads and neighbourhoods are real. Queues, full beds, people, crashes and prices are made up. This game is no guide to where to take someone who is ill. In Bangladesh, call 999.
 
-## Type, icons, code
+## Type, graphics and code
 
-- Jersey 10 and Jersey 15 by Sarah Cadigan-Fried, Anek Bangla by Ek Type, under the SIL Open Font License
-- Icons: pixelarticons by Gerrit Halfmann, MIT. Others drawn for this game
-- Three.js, MIT
-- Models, sprites and screens made for this game
-- Music and sounds: add each one with its licence in milestone 8
+- [Jersey 10](../public/licenses/jersey10.txt) and [Jersey 15](../public/licenses/jersey15.txt) by Sarah Cadigan-Fried, SIL Open Font License.
+- [Anek Bangla](../public/licenses/anekbangla.txt) by Ek Type, SIL Open Font License.
+- [Pixelarticons](../public/licenses/pixelarticons.txt) by Gerrit Halfmann, MIT. Additional icons, models, sprites and screens were made for this game.
+- [Three.js](../public/licenses/three.txt), MIT, renders the city.
+- [Meshoptimizer](../public/licenses/meshoptimizer.txt) by Arseny Kapoulkine, MIT, simplifies distant models.
 
-## Audio and geometry
+## Music and sound effects
 
-The music and effects are original Web Audio compositions. No third-party recordings are bundled. The four synchronized 240-second arrangements cover morning, congestion, urgent calls and night. The phone, two-tone siren, horn, rickshaw bell, rain and train are synthesized. The [audio source](../src/audio/sound.ts) is released under the MIT licence.
+All audio is synthesized in the browser. The [audio source](../src/audio/sound.ts) is released under the [MIT licence](../public/licenses/audio.txt). That licence applies to each of the following pieces and effects.
 
-Meshoptimizer by Arseny Kapoulkine, MIT. Used for level of detail.
+| Audio | Use |
+|---|---|
+| Morning, congestion, urgent call, night | Four synchronized 240-second arrangements that crossfade as the shift changes |
+| Two-tone siren | The ambulance |
+| Horns, rickshaw bells | Nearby traffic |
+| Rain | Wet weather |
+| Train | Closed rail gates |
+| Phone | New calls |
+
+No third-party recordings are bundled.

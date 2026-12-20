@@ -1,1 +1,31 @@
-{"name":"make-way-dhaka","version":"1.0.0","private":true,"type":"module","scripts":{"dev":"vite","build":"tsc --noEmit && vite build && node offline.mjs","preview":"vite preview"},"dependencies":{"meshoptimizer":"1.1.1","three":"0.187.0"},"devDependencies":{"@types/node":"^26.6.12","@types/three":"^0.187.0","playwright":"^1.66.1","prettier":"^3.10.3","typescript":"^7.1.2","vite":"^8.4.4"}}
+{
+  "name": "make-way-dhaka",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node offline.mjs",
+    "preview": "vite preview",
+    "test": "node --import tsx --test tests/sim.test.mjs",
+    "test:missions": "node --import tsx tests/test.mjs public/world",
+    "test:seasons": "node --import tsx tests/endless.mjs",
+    "test:journey": "node tests/journey.mjs desktop && node tests/journey.mjs phone",
+    "test:stages": "node --import tsx tests/stages.mjs",
+    "test:roads": "node --import tsx tests/road-times.mjs && node --import tsx tests/ground.mjs",
+    "test:frames": "node tests/frames.mjs"
+  },
+  "dependencies": {
+    "meshoptimizer": "1.1.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  }
+}

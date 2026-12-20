@@ -55,3 +55,23 @@ Added audio, adaptive detail levels, safe-area layouts, controller and key setti
 Suno showed zero monthly credits and disabled creation. No purchase was made. The game instead synthesizes four original four-minute arrangements and its effects from local MIT-licensed audio source. Language selects bilingual or Bangla road signs. Full menu translation remains outside the handover as stated in open-gaps.md. The cache downloads the remaining assets in the background.
 
 Next is milestone 9, the first full verification, with the supplied bot, browser journeys, performance and fixes.
+  
+## 9 · Test and balance driving, calls, offline saves and phone layouts
+
+Built, type-checked and played the static game. The final pass adds tests, tunes steering visibility and following distances, carries traffic through junctions, limits the flyover fade to the van's vicinity, and warns about roadside hazards. It also fixes offline cache matching, small-screen controls, route resets and hospital selection. The shift summary now includes a route map.
+
+### Results
+
+- The full mission suite passed with 975 calls, 392 deliveries, 2,144 km and 13,411 roadside hazards checked. In 24 shifts per approach, choosing with care averaged 2,304 points against 1,805 for the nearest call. Across 400 trips, taking suggested changes averaged 272 seconds against 295 for keeping the fastest initial route.
+- The seasonal stress check found 200 consecutive routable calls in each season. It advances to each recommended destination and retries empty dispatches. It tests route availability independently of driver skill and the three-mark limit.
+- Ten simulation tests passed. A van with no fuel, spare or money and a flat tyre reached the Mirpur pump from a lane. A warning test covers the six road speeds. The simulation suppresses damage from late-spawned roadside hazards.
+- All 20 controlled road segments ran within 15% of the prediction. They used mapped roads, steering, traffic and fixed congestion without junctions or incidents. A jam with the siren took 61 seconds empty and 24 with a patient.
+- Five simulated minutes on each of ten main roads averaged 74.65% accessible ground, from 73.3% to 76.7%, sampling an isometric projection with building occlusion.
+- Chrome ran a desktop shift for 62 seconds and a touch-layout shift for 61 seconds. Offline reload matched the saved position, call, board, traffic, route and score. Also checked a patient aboard through reload, pickup, hospital delivery, doctor handover, blocked storage, PNG, map credit and the corner link. Short journeys passed on Edge, Firefox and Playwright WebKit.
+- Chrome on an AMD Radeon laptop sampled 60 fps for both sizes. Peaks were 76 draws and 59,608 triangles at 844 × 390 and 103 draws and 103,994 triangles at 1366 × 768. Initial page resources were about 3.6 MB before the full background cache. These are short samples at the initial hospital.
+
+### Remaining verification
+
+Physical Android Chrome, iPhone Safari, desktop Safari, a hardware controller and first-time human drivers have not been tested. Phone checks used touch emulation on the laptop. The sampled routes and screens cannot establish a guarantee for every junction, hazard combination or frame. Movement and world drawing still create some temporary objects. The city, event scenes, road queues and audio use the simplifications above. The original handover and design working files stay outside the published site.
+
+All nine milestones have shipped. The next useful checks are real-device performance and watching new drivers play their first shifts.

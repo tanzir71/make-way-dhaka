@@ -1,9 +1,13 @@
-import {readdirSync,writeFileSync,readFileSync} from 'node:fs'
-import {createHash} from 'node:crypto'
-const paths=readdirSync('docs',{recursive:true,withFileTypes:true}).filter(f=>f.isFile()&&f.name!=='sw.js'&&!f.name.startsWith('.')).map(f=>'./'+(f.parentPath+'/'+f.name).replaceAll('\\','/').replace(/^docs\//,''))
-const revision=createHash('sha256')
-for(const p of paths)revision.update(readFileSync('docs/'+p))
-writeFileSync('docs/sw.js',`const prefix='make-way-dhaka-',version=prefix+'${revision.digest('hex').slice(0,12)}'
+import { readdirSync, writeFileSync, readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+const paths = readdirSync('docs', { recursive: true, withFileTypes: true })
+  .filter((f) => f.isFile() && f.name !== 'sw.js' && !f.name.startsWith('.'))
+  .map((f) => './' + (f.parentPath + '/' + f.name).replaceAll('\\', '/').replace(/^docs\//, ''))
+const revision = createHash('sha256')
+for (const p of paths) revision.update(readFileSync('docs/' + p))
+writeFileSync(
+  'docs/sw.js',
+  `const prefix='make-way-dhaka-',version=prefix+'${revision.digest('hex').slice(0, 12)}'
 const files=${JSON.stringify(paths)}
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(version)
@@ -22,7 +26,8 @@ self.addEventListener('fetch',e=>{
  if(e.request.mode==='navigate'){
  try{return await fetch(e.request)}catch{return await cache.match('./index.html')}
  }
- return await cache.match(e.request)||fetch(e.request)
+ return await cache.match(e.request,{ignoreVary:true})||fetch(e.request)
  })())
 })
-`)
+`,
+)
