@@ -35,3 +35,9 @@ The chart shows the chosen or hovered route. The short-term forecast uses the ci
 Added needs, low-resource handling, repairs, meals, pumps and credit, bottle, pushing, engine switch, purchases, van switching and police radio forecasts. The build and Chrome drive check passed.
 
 The mission code calls the driving wear function act.wear and uses act.drive for purchases. A hold starts a timed stop. Stalls and hospital canteens share a menu. Next come big calls and transfers.
+  
+## 6 · Choose patients at crash scenes and drive green corridors
+
+Enabled all call kinds and twists, four scene variants, constrained passenger selection, the 45-minute transfer rule, held roads and escorts. Build and drive check passed.
+
+The transfer logic uses the reference roughness of 2 for corridor passengers. The four scenes use nearby models and a paramedic. Extra twists are presented as dispatch notes with the supplied game effects. Next are shift setup and weather.

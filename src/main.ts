@@ -4,7 +4,7 @@ import {guides,trafficBar,train} from './sim/roads'
 import {ahead} from './ui/parts.js'
 import {act,newShift,rightOfWay,minutesLeft,vitalAt,dwellOf,summary,siren,vanOf} from './jobs/shift'
 import {bedFree,doorsFor,doorQueue,ifFirst,type Call,type Patient} from './jobs/calls'
-import {textOf} from './ui/text.en'
+import {CONDITION_TEXT,textOf} from './ui/text.en'
 import {trip,face,tri,panel,vital} from './ui/parts.js'
 import {stopAt,serviceCard,garageCard,stallCard,work} from './sim/needs'
 import {hash} from './world/world.js'
@@ -57,6 +57,7 @@ async function boot(){
  if(name==='pause'){save();sheet.innerHTML=box('Paused',title(clock(run.t)+' · '+run.marks+' marks')+button('back','Resume','mustard')+button('map','City map')+button('export','Export')+button('title','Save and quit'))}
  if(name==='history')sheet.innerHTML=history(saves.runs())
  if(name==='roads')roads()
+ if(name==='triage')triage()
  if(name==='garage')sheet.innerHTML=garageCard(run)
  if(name==='stall')sheet.innerHTML=stallCard(run)
  if(name==='board')board()
@@ -80,6 +81,19 @@ async function boot(){
  if(cmd==='import'){
  const f=$<HTMLInputElement>('#importFile');f.onchange=async()=>{const file=f.files?.[0];if(!file)return
  const result=saves.importAll(await file.text());show('history');$('#importNote').textContent=result.ok?result.added+' shifts added':'Could not read this save'};f.click();return
+ }
+ if(cmd==='person'){
+ const call=active()
+ if(!call)return
+ const ids:string[]=run.chosen||[],p=call.people[i]
+ if(ids.includes(p.id))run.chosen=ids.filter(id=>id!==p.id)
+ else if(canTake(call,p))run.chosen=[...ids,p.id]
+ triage();return
+ }
+ if(cmd==='carry'){
+ const call=active()
+ if(call&&run.chosen?.length){beginLoad(call);show('')}
+ return
  }
  if(cmd==='engine'){run.engineOff=!run.engineOff;pop(run.engineOff?'Engine off':'Engine on');return}
  if(cmd==='bottle'&&!run.needs.fuel){pop(act.buy(run,'fuelCan')?'Petrol added':'Tk 260 needed');save();return}
@@ -109,19 +123,22 @@ async function boot(){
  if(cmd==='stay'){run.suggestion=null;return}
  if(cmd==='route'&&choices[i]){
  const q=choices[i];run.arcs=q.arcs;run.expected=run.eta=q.nowS*CLOCK.minPerS;run.sent=run.t
+ if(run.aboard[0]?.escort&&!run.escort){
+ run.escort={until:run.t+35,arcs:q.arcs};t.hold(q.arcs.map(d=>d>>1),run.escort.until);street.clearRoads(q.arcs);pop('Green corridor · 35 min',4)
+ }
  run.incident=incident(c,run.seed,++run.trips,q.arcs,run.t,run.season,t.S.heat)
  run.planM=q.m;run.progressM=0;run.suggestion=null;show('');save();return
  }
  if(cmd==='ramp'){v.up=!v.up;return}
  if(cmd==='board')return show(screen==='board'?'':'board')
- if(cmd==='continue'){if(run.over)return finish(run.over.place);run.receipt=null;run.doctor=null;nextDoor();save();return}
+ if(cmd==='continue'){if(run.receipt&&run.queueEnd>run.t)return;if(run.over)return finish(run.over.place);run.receipt=null;run.doctor=null;nextDoor();save();return}
  if(cmd==='select'){selected=i;board();return}
  if(cmd==='pass'||cmd==='take'){
  const call:Call=run.board[selected];if(!call)return
  ring=''
  if(cmd==='pass'){act.passOn(run,call.id);if(!run.taken&&!run.aboard.length)clearPlan();board();save();return}
  if(run.aboard.length||run.loading)return
- act.take(run,call.id);plan({...call.pick,name:call.area});show('roads');save();return
+ run.chosen=null;act.take(run,call.id);plan({...call.pick,name:call.area});show('roads');save();return
  }
  if(cmd==='wait'){ring='';return}
  if(cmd==='answer'){selected=Math.max(0,run.board.findIndex((q:Call)=>q.id===ring));show('board');return}
@@ -202,6 +219,7 @@ async function boot(){
  if((g.at-v.at)*v.speed*(p.dx*Math.sin(v.angle)+p.dz*Math.cos(v.angle))>0)v.speed=0
  }}
  if(!run.dest)return
+ if(run.escort&&run.t>run.escort.until)run.escort=null
  run.progressM+=Math.abs(v.speed)*DRIVE.stepS
  if(run.incident&&run.progressM>=run.planM*run.incident.atShare){
  const ev=t.add(run.incident.event);run.incident=null;run.lastEvent=ev;pop('Road blocked near '+ev.area+' until '+clock(ev.t1),4)
@@ -255,23 +273,39 @@ async function boot(){
  const r=run.receipt,wait=Math.ceil(run.queueEnd-run.t)
  sheet.innerHTML=box(r.name||'Delivery',title(r.state+' · '+r.minutes+' min')+body(r.fit+' door · '+(r.smooth?'Smooth ride':'Handed over'))+title('+'+r.points+' points · Tk '+r.pay,'teal')+body('Balance Tk '+run.money)+(wait>0?title('In line · '+wait+' min'):button('continue','Continue','mustard')))
  }
+ function active():Call|undefined{return run.board.find((q:Call)=>q.id===run.taken)}
+ function canTake(call:Call,p:Patient){
+ const group=call.people.filter(q=>run.chosen?.includes(q.id)||q===p)
+ return group.length<=run.seats+1&&group.filter(q=>!q.sit).length<=1
+ }
+ function triage(){
+ const call=active();if(!call)return show('')
+ const n=run.chosen?.length||0
+ sheet.innerHTML=box('Room for '+(run.seats+1),body(textOf(call,c).title+' · One stretcher, '+run.seats+' seated. Another ambulance takes the rest in 45 minutes.')+call.people.map((p,i)=>{
+ const on=run.chosen?.includes(p.id)
+ return '<div class="col g4">'+button('person:'+i,(on?'Selected · ':'')+p.name+' · '+CONDITION_TEXT[p.cond].title,on?'mint':'ink')+body(minutesLeft(p,run.t)+' min left · '+(p.sit?'Can sit':'Stretcher')+(on||canTake(call,p)?'':' · No room'))+'</div>'
+ }).join('')+(n?button('carry','Load '+n,'mustard'):'')+button('back','Back'))
+ }
+ function beginLoad(call:Call){
+ run.loading={left:dwellOf(run,call)/CLOCK.minPerS};run.twists=call.twists;logTrip();save()
+ }
  function service(dt:number){
  const d=distance()
  if(run.loading){
  run.loading.left-=dt
- if(run.loading.left<=0){act.load(run,run.taken);run.loading=null;nextDoor();save()}
+ if(run.loading.left<=0){act.load(run,run.taken,run.chosen||null);run.chosen=null;run.loading=null;nextDoor();save()}
  return
  }
  if(d>24||Math.abs(v.speed)>STOP.stopMps)return
  const call:Call=run.board.find((q:Call)=>q.id===run.taken),p:Patient=run.aboard[0]
- if(call&&d<STOP.pickupM&&held.has('KeyE')){run.loading={left:dwellOf(run,call)/CLOCK.minPerS};logTrip();save()}
+ if(call&&d<STOP.pickupM&&held.has('KeyE')){if(call.scene)show('triage');else beginLoad(call)}
  else if(!call&&d<STOP.bayM){
  if(!p){if(!c.pumps.some(h=>h.name===run.dest.name))clearPlan();return}
  const h:Place=run.dest
  if(!p.home&&!p.escort&&p.cond!=='blood'&&!bedFree(c,h,run.t,run.seed)){show('doors');return}
  logTrip()
  run.receipt=act.deliver(run,p.id,p.home||p.escort||p.cond==='blood'||h.care.includes(p.care)?'right':'general')
- run.queueEnd=run.t+(p.home?1:doorQueue(h,run.t,run.seed));clearPlan();show('receipt');save()
+ run.queueEnd=run.t+(p.home?1:doorQueue(h,run.t,run.seed)+(run.twists?.includes('queue')?5:0));clearPlan();show('receipt');save()
  }
  }
  dispatch.onmessage=({data})=>{
@@ -300,6 +334,7 @@ async function boot(){
  if(screen==='board')board()
  if(screen==='receipt')receipt()
  if(screen==='doors')doors()
+ if(screen==='triage')triage()
  }
  function bump(b:Bump,tyre=0){
  if(tyre&&hash(v.edge,Math.round(v.at),run.n)<tyre)act.puncture(run,tyre>.3)
@@ -344,10 +379,20 @@ async function boot(){
  if(run.work?.kind==='spare'||run.work?.kind==='patch')add('pickup_tyre',v.x+2,.15,v.z)
  street.draw(add)
  train(c,v,run.t,run.seed,add)
+ if(run.escort&&run.t<run.escort.until){
+ for(const side of [-1,1])add('police_bike',v.x+Math.sin(v.angle)*8+side*Math.cos(v.angle)*2,.14+v.y,v.z+Math.cos(v.angle)*8-side*Math.sin(v.angle)*2,v.angle)
+ }
  if(run.dest)guides(c,t,v,run.arcs,run.dest,add)
  if(run.dest&&(run.taken||run.aboard.length)){
  const p=c.point(run.dest.edge,run.dest.at)
- add(run.taken?'helper':'nurse',p.x,.14,p.z,street.age*.5)
+ const call=active()
+ if(call?.scene){
+ const model=({bus:'bus_blue',ghat:'barrier',site:'sand_pile',fire:'truck'} as Record<string,string>)[call.scene]
+ add(model,p.x-p.dz*6,.12,p.z+p.dx*6,Math.atan2(p.dx,p.dz))
+ for(let j=0;j<call.people.length;j++)add(['man_shirt','woman_sari','boy','man_old','worker'][j],p.x+p.dx*(j-2)*2+p.dz*5,.14,p.z+p.dz*(j-2)*2-p.dx*5,v.angle)
+ add('paramedic',p.x+2,.14,p.z+1)
+ }
+ add(call?.cargo?'pickup_blood':run.taken?'helper':'nurse',p.x,.14,p.z,street.age*.5)
  if(run.loading)add('stretcher',p.x+2,.14,p.z,v.angle)
  }
  for(let i=0;i<2;i++){
@@ -360,7 +405,7 @@ async function boot(){
  const people:Patient[]=run.aboard,p=people[0],q:Call=run.board.find((x:Call)=>x.id===ring),loading=run.loading
  hud(c,v,clock(run.t),run.score,+run.streak.toFixed(1),[run.needs.fuel,run.needs.water,run.needs.food,run.needs.tyre],run.engineOff?'Engine off':(run.siren?'Siren · ':'')+run.marks+' · Tk '+run.money,[['Tab','Calls'],['H','Siren'],['M','Map'],...(p?[['O','Air']]:[]),...(run.dest?[['R','Roads']]:[]),['Esc','Pause']],run.arcs,run.board.map((b:Call)=>[b.triage,Math.max(0,Math.ceil(b.hold-run.t+b.t))]))
  const dist=distance()
- $('#trip').innerHTML=run.dest?trip({min:Math.max(0,Math.round((run.eta||0))),title:run.dest.name,line:loading?'Loading · '+Math.ceil(loading.left)+' s':(run.taken?'Pickup · ':'')+Math.round(dist*2)+' m away',ahead:trafficBar(t,run.arcs,phone()?12:20),vital:p?[vitalAt(p,run.t),minutesLeft(p,run.t)]:null}):''
+ $('#trip').innerHTML=run.dest?trip({min:Math.max(0,Math.round((run.eta||0))),title:run.dest.name,line:run.escort&&run.escort.until>run.t?'Green corridor · '+Math.ceil(run.escort.until-run.t)+' min':loading?'Loading · '+Math.ceil(loading.left)+' s':(run.taken?'Pickup · ':'')+Math.round(dist*2)+' m away',ahead:trafficBar(t,run.arcs,phone()?12:20),vital:p?[vitalAt(p,run.t),minutesLeft(p,run.t)]:null}):''
  const sug=run.suggestion,stop=serviceCard(world,v,run)
  $('#prompt').innerHTML=gate?chip('red',title('Rail gate · '+Math.ceil(gate)+' min')):sug?panel('paper',[4,8],title(sug.offRoute?'Off route':'Save '+sug.gainMin+' min')+button('roads','R · Turn','mustard')+button('stay','F · Stay')):ramp?button('ramp',v.up?'U · Go up':'U · Stay below','mustard'):loading?chip('ink',title('Loading · '+Math.ceil(loading.left)+' s')):run.dest&&dist<24?chip('ink',title(run.taken?'Stop and hold E':'Stop at the door')+(run.taken?button('hold','Load','mustard'):'')):stop&&(!q||street.age>=ringEnd||!!run.work)?stop:until>street.age?chip('ink',title(flash)):q&&street.age<ringEnd?panel('paper',[4,8],tri(q.triage)+title(textOf(q,c).title)+button('answer','Calls','mustard')+button('wait','Wait')):''
  }

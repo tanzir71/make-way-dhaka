@@ -21,12 +21,17 @@ export class Street{
  people:{x:number;z:number;ry:number;name:string;walk:number;h:number;yielded:boolean}[]=[]
  age=0;refresh=0;hour=-1;key=-1
  constructor(public w:Chunks,public t:Traffic){}
+ clearRoads(arcs:number[]){
+ const held=new Set(arcs.map(d=>d>>1))
+ this.cars=this.cars.filter(a=>{if(!held.has(a.d>>1))return true;this.pool.push(a);return false})
+ }
  populate(v:Van){
  const c=this.w.city,t=this.t,hour=Math.floor(t.S.t/60),initial=this.key<0
  const fresh=hour!==this.hour||this.key!==this.w.edges[0]
  if(fresh){this.hour=hour;this.key=this.w.edges[0];this.people.length=0;this.hazards=this.hazards.filter(h=>Math.hypot(h.x-v.x,h.z-v.z)<85)}
  for(const k of this.w.edges){
  const e=c.E[k],rd=ROAD[e.c],lw=rd.halfM/rd.lanes
+ if(t.S.held?.edges.includes(k))continue
  if(fresh&&!e.l){
  for(const h of roadside(c,t.S.seed,k,hour,t.S.season,t.S.heat)){
  const p=c.point(k,h.s),x=p.x-p.dz*h.across,z=p.z+p.dx*h.across

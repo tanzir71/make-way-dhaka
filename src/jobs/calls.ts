@@ -70,10 +70,10 @@ export function doorsFor(city:City,care:string) { const l = city.hospitals.map((
  * @returns {object|null} a call, or null if nothing fair can ring from here right now
  */
 export function makeCall(city:City,traffic:Traffic,ctx:Context):Call|null {
-  const heat = heatAt(ctx.n), hour = (ctx.t % 1440) / 60, bigDue = false && ctx.sinceBig >= HEAT.bigEvery && !ctx.board.some((c) => c.big);
+  const heat = heatAt(ctx.n), hour = (ctx.t % 1440) / 60, bigDue = ctx.sinceBig >= HEAT.bigEvery && !ctx.board.some((c) => c.big);
   for (let t = 0; t < 36; t++) {
     const rng = makeRng(`${ctx.seed}:call:${ctx.n}:${t}`), loose = t > 16;
-    const kind = rng.weighted(['home','stairs','ride_back'], (k) => { const K = KINDS[k]; if (ctx.n < K.from || (K.big && !bigDue)) return 0; if (bigDue && t < 14) return K.big ? 1 : 0; return K.w * (ctx.recent.kinds.includes(k) && k !== 'home' ? .25 : 1); });
+    const kind = rng.weighted(Object.keys(KINDS), (k) => { const K = KINDS[k]; if (ctx.n < K.from || (K.big && !bigDue)) return 0; if (bigDue && t < 14) return K.big ? 1 : 0; return K.w * (ctx.recent.kinds.includes(k) && k !== 'home' ? .25 : 1); });
     const b = { city, traffic, ctx, rng, loose, heat, hour }, d = KINDS[kind!].build(b); if (!d) continue; const call = finish(b, kind!, d); if (call) return call as Call;
   }
   return null;
