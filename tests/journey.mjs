@@ -111,9 +111,8 @@ try {
   console.log(device, 'before reload', before.t, before.pose.x, before.pose.z, before.taken, before.score)
   assert.ok(before.taken)
   if ((!quick || process.argv.includes('--offline')) && engine === chromium) {
-    await page.evaluate(async () => {
-      await navigator.serviceWorker.ready
-    })
+    await page.getByText('Ready offline', { exact: true }).waitFor()
+    assert.ok(await page.evaluate(() => navigator.serviceWorker.controller?.state === 'activated'))
     await context.setOffline(true)
   }
   await page.reload()

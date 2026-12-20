@@ -1,6 +1,7 @@
 import { newSession, type Session, type Destination } from './jobs/session'
 import { Sound } from './audio/sound'
 import { share } from './ui/share'
+import { watchOffline } from './ui/offline'
 import { settingsPage, creditsPage, optionsDefault, styleSettings } from './ui/settings'
 import { defaults, setupPage, SEASONS } from './ui/setup'
 import { Events, weather } from './sim/weather'
@@ -55,6 +56,7 @@ async function boot() {
     view.resize()
   }
   apply()
+  let offline = 'Preparing offline copy…'
   const held = input.held
   let run: Session,
     t: ReturnType<typeof makeTraffic>,
@@ -166,6 +168,9 @@ async function boot() {
       sheet.innerHTML = box(
         'Paused',
         title(clock(run.t) + ' · ' + run.marks + ' marks') +
+          '<span id="offline" class="t-body teal" role="status">' +
+          offline +
+          '</span>' +
           button('back', 'Resume', 'mustard') +
           button('map', 'City map') +
           button('settings', 'Settings') +
@@ -1365,10 +1370,11 @@ async function boot() {
     requestAnimationFrame(frame)
   }
   frame()
-  if ('serviceWorker' in navigator && import.meta.env.PROD)
-    navigator.serviceWorker.register('./sw.js').catch(() => {
-      persistent = false
-    })
+  watchOffline((message) => {
+    offline = message
+    const line = $('#offline')
+    if (line) line.textContent = offline
+  })
 }
 boot().catch((e) => {
   console.error(e)

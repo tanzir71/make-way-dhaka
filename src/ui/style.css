@@ -581,3 +581,13 @@ body.bnOnly [data-name='Place sign'] .t-title.must {
     max-width: 34vw;
   }
 }
+@media (max-height: 510px) and (orientation: landscape) {
+  #sheet.pause .card {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  #sheet.pause .card > :is(h2, .t-title, #offline) {
+    grid-column: 1 / -1;
+  }
+}

@@ -24,7 +24,7 @@ self.addEventListener('fetch',e=>{
  e.respondWith((async()=>{
  const cache=await caches.open(version)
  if(e.request.mode==='navigate'){
- try{return await fetch(e.request)}catch{return await cache.match('./index.html')}
+ try{return await fetch(e.request)}catch{return await cache.match('./index.html',{ignoreVary:true})}
  }
  return await cache.match(e.request,{ignoreVary:true})||fetch(e.request)
  })())

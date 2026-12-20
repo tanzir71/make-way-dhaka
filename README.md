@@ -4,7 +4,7 @@
 
 Drive an ambulance through Dhaka, Bangladesh. Answer calls, compare routes through changing traffic and take patients to hospital. The city has 1,400 km of mapped roads across 147 neighbourhoods, from narrow lanes in Old Dhaka to the flyovers on Airport Road.
 
-The game runs on a laptop or phone with WebGL 2. You can play offline once the first visit finishes caching the game.
+The game runs on a laptop or phone with WebGL 2. To play without a connection, open Pause and wait for **Ready offline** on your first visit.
 
 ![An ambulance on a divided road in Dhaka, with a bus, cars and roadside shops](public/cover.jpg)
 

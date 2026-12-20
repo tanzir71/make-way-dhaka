@@ -75,3 +75,7 @@ Built, type-checked and played the static game. The final pass adds tests, tunes
 Physical Android Chrome, iPhone Safari, desktop Safari, a hardware controller and first-time human drivers have not been tested. Phone checks used touch emulation on the laptop. The sampled routes and screens cannot establish a guarantee for every junction, hazard combination or frame. Movement and world drawing still create some temporary objects. The city, event scenes, road queues and audio use the simplifications above. The original handover and design working files stay outside the published site.
 
 All nine milestones have shipped. The next useful checks are real-device performance and watching new drivers play their first shifts.
+
+### Published-site follow-up
+
+Verified the Pages bundle, driving and dispatch in a fresh Chrome session. Disconnecting during worker activation exposed a short interval before the tab was controlled. Pause now shows **Ready offline** after activation and a check for the current game bundle. A landscape layout keeps all six pause actions visible. Rebuilt and replayed the phone journey, including an offline reload after the indicator appeared.
