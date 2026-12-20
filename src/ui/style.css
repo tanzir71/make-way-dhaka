@@ -38,6 +38,6 @@ a{color:inherit}.mark{z-index:100}
 .geo span{position:absolute;left:6px;bottom:6px;background:var(--ink)}
 #prompt{position:absolute;bottom:18%;left:50%;transform:translateX(-50%)}
 [data-name="Chart window"],[data-name="Trip"],[data-name="Place sign"],#prompt,.tapbar{pointer-events:auto;cursor:pointer}
-.tapbar{position:absolute;bottom:28px;right:106px}
+[data-name='Helm'],[data-name='Meters']{pointer-events:auto;cursor:pointer}.tapbar{position:absolute;bottom:28px;right:106px}
 @media(max-height:550px){.menu{padding:10px 4vw 34px;gap:4px}.choices{margin-top:0;gap:0}.attribution{bottom:8px}.tapbar{flex-direction:column}.side{padding:12px 8px 32px}.card{max-height:calc(100dvh - 52px)}}
 @media(max-width:560px){.splash{background-position:65% center}.menu{background-color:rgba(14,42,46,.52)}.side .btn{white-space:normal;height:auto}.tapbar{bottom:126px;right:14px;flex-direction:column}}

@@ -6,7 +6,9 @@ import {act,newShift,rightOfWay,minutesLeft,vitalAt,dwellOf,summary,siren,vanOf}
 import {bedFree,doorsFor,doorQueue,ifFirst,type Call,type Patient} from './jobs/calls'
 import {textOf} from './ui/text.en'
 import {trip,face,tri,panel,vital} from './ui/parts.js'
-import {STOP,ROAD} from './tuning'
+import {stopAt,serviceCard,garageCard,stallCard,work} from './sim/needs'
+import {hash} from './world/world.js'
+import {STOP,ROAD,VANS,PRICE,NEEDS} from './tuning'
 import {chart} from './ui/map'
 import {Timer} from 'three'
 import {CLOCK,DRIVE,FLOW,SAVE} from './tuning'
@@ -55,6 +57,8 @@ async function boot(){
  if(name==='pause'){save();sheet.innerHTML=box('Paused',title(clock(run.t)+' · '+run.marks+' marks')+button('back','Resume','mustard')+button('map','City map')+button('export','Export')+button('title','Save and quit'))}
  if(name==='history')sheet.innerHTML=history(saves.runs())
  if(name==='roads')roads()
+ if(name==='garage')sheet.innerHTML=garageCard(run)
+ if(name==='stall')sheet.innerHTML=stallCard(run)
  if(name==='board')board()
  if(name==='doors')doors()
  if(name==='receipt')receipt()
@@ -76,6 +80,26 @@ async function boot(){
  if(cmd==='import'){
  const f=$<HTMLInputElement>('#importFile');f.onchange=async()=>{const file=f.files?.[0];if(!file)return
  const result=saves.importAll(await file.text());show('history');$('#importNote').textContent=result.ok?result.added+' shifts added':'Could not read this save'};f.click();return
+ }
+ if(cmd==='engine'){run.engineOff=!run.engineOff;pop(run.engineOff?'Engine off':'Engine on');return}
+ if(cmd==='bottle'&&!run.needs.fuel){pop(act.buy(run,'fuelCan')?'Petrol added':'Tk 260 needed');save();return}
+ if(cmd==='garage'||cmd==='stall'){
+ const stop=stopAt(world,v)
+ if(Math.abs(v.speed)<STOP.stopMps&&(cmd==='garage'?stop==='hospital'&&!run.aboard.length:stop==='tea'||stop==='coconut'||stop==='hospital'))show(cmd)
+ return
+ }
+ if(cmd==='van'||cmd==='buy'){
+ const old=screen
+ if(val==='meal'&&run.money>=PRICE.meal){run.work={kind:'meal',left:STOP.mealS};show('');return}
+ const ok=cmd==='van'?act.drive(run,val as keyof typeof VANS):!run.upgrades.includes(val)&&act.buy(run,val)
+ if(ok){save();show(old)}else{const n=$('#shopNote');if(n)n.textContent='Not enough taka'}
+ return
+ }
+ if(cmd==='pump'){
+ let best=Infinity,target=c.pumps[0]
+ for(const h of c.pumps){const d=Math.hypot(h.x-v.x,h.z-v.z);if(d<best){best=d;target=h}}
+ if(!run.aboard.length&&!run.taken)plan(target)
+ return
  }
  if(cmd==='roads'){
  if(run.suggestion){run.arcs=run.suggestion.arcs;run.suggestion=null;run.stats.reroutes++;pop('New road selected');save();return}
@@ -115,6 +139,7 @@ async function boot(){
  document.addEventListener('click',e=>{
  const el=e.target as Element,k=el.closest<HTMLElement>('[data-act]')?.dataset.act
  if(k)action(k)
+ else if(el.closest('[data-name="Helm"],[data-name="Meters"]'))action('engine')
  else if(el.closest('[data-name="Place sign"]'))action('board')
  else if(el.closest('[data-name="Trip"]'))action('roads')
  else if(el.closest('[data-name="Chart window"]'))action('map')
@@ -127,6 +152,10 @@ async function boot(){
  if(playing&&e.code==='Tab'){e.preventDefault();action('board')}
  if(screen==='board'&&e.code==='KeyX')action('pass')
  if(screen==='board'&&/^Digit[1-4]$/.test(e.code))action('select:'+(Number(e.key)-1))
+ if(!screen&&e.code==='KeyB')action('bottle')
+ if(!screen&&e.code==='KeyQ')action('engine')
+ if(!screen&&e.code==='KeyG')action('garage')
+ if(!screen&&e.code==='KeyC')action('stall')
  if(!screen&&e.code==='KeyO')action('oxygen')
  if(!screen&&e.code==='KeyR')action('roads')
  if(!screen&&e.code==='KeyF')action('stay')
@@ -237,7 +266,7 @@ async function boot(){
  const call:Call=run.board.find((q:Call)=>q.id===run.taken),p:Patient=run.aboard[0]
  if(call&&d<STOP.pickupM&&held.has('KeyE')){run.loading={left:dwellOf(run,call)/CLOCK.minPerS};logTrip();save()}
  else if(!call&&d<STOP.bayM){
- if(!p){clearPlan();return}
+ if(!p){if(!c.pumps.some(h=>h.name===run.dest.name))clearPlan();return}
  const h:Place=run.dest
  if(!p.home&&!p.escort&&p.cond!=='blood'&&!bedFree(c,h,run.t,run.seed)){show('doors');return}
  logTrip()
@@ -273,6 +302,7 @@ async function boot(){
  if(screen==='doors')doors()
  }
  function bump(b:Bump,tyre=0){
+ if(tyre&&hash(v.edge,Math.round(v.at),run.n)<tyre)act.puncture(run,tyre>.3)
  if(cooldown>0)return
  cooldown=FLOW.graceS
  act.jolt(run,b)
@@ -286,21 +316,36 @@ async function boot(){
  run.t+=dt*CLOCK.minPerS;cooldown-=dt;saveIn-=dt
  if(run.t>=t.S.t+1){t.step();minute();if(screen==='map')show('map')}
  if(saveIn<=0)save()
+ const fuel=run.needs.fuel
+ act.wear(run,0,dt,{hot:run.season==='storms'})
+ if(run.engineOff)run.needs.fuel=fuel
  if(screen)return
- const gas=held.has('Space')?-1:(pressed('KeyS','ArrowDown')?-1:pressed('KeyW','ArrowUp')||Number(input.go)||input.y)
+ view.hero=vanOf(run).model
+ if(run.work){v.speed=0;const message=work(run,dt);if(message){pop(message);save()}return}
+ if(held.has('KeyE')&&Math.abs(v.speed)<STOP.stopMps&&(!run.taken||distance()>=STOP.pickupM)){
+ const stop=stopAt(world,v)
+ if(stop==='pump'&&run.needs.fuel<.999)run.work={kind:'fuel',left:STOP.fillS*(1-run.needs.fuel)}
+ else if(stop==='patch'&&run.leak&&run.money>=PRICE.patch)run.work={kind:'patch',left:STOP.patchS}
+ else if(run.leak&&run.spares)run.work={kind:'spare',left:STOP.spareS}
+ }
+ const handle=act.handling(run)
+ if(!run.needs.tyre&&Math.abs(v.speed)>0&&(run.rim=(run.rim||0)+dt)>=STOP.rimS){run.rim=0;bump('pothole')}
+ const gas=run.engineOff?0:held.has('Space')?-1:(pressed('KeyS','ArrowDown')?-1:pressed('KeyW','ArrowUp')||Number(input.go)||input.y)
  if(gate&&Math.abs(v.speed)<.1)gate=0
  if(run.loading||run.receipt||run.doctor){v.speed=0;service(dt);return}
  const dir=c.point(v.edge,v.at),wrong=!rightOfWay(run)&&v.side*(dir.dx*Math.sin(v.angle)+dir.dz*Math.cos(v.angle))>.5&&v.inside>0
- drive(v,world,gas,pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft')||input.x,bump,wrong?5:Infinity)
+ drive(v,world,gas,(pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft')||input.x)+handle.pull,bump,Math.min(handle.mps??Infinity,wrong?5:Infinity),handle.turn,handle.speed)
  street.step(v,run.siren,rightOfWay(run),bump,near,scare,vanOf(run).halfM,siren(run))
  run.at={edge:v.edge,at:v.at};roadTick();service(dt)
- run.stats.km+=Math.abs(v.speed)*dt*.002
+ act.wear(run,Math.abs(v.speed)*dt,0)
  }
  function draw(add:Add){
+ if(!run.needs.fuel)for(let i=0;i<3;i++)add(['helper','man_lungi','worker'][i],v.x-Math.sin(v.angle)*3.4+Math.cos(v.angle)*(i-1),.15,v.z-Math.cos(v.angle)*3.4-Math.sin(v.angle)*(i-1),v.angle)
+ if(run.work?.kind==='spare'||run.work?.kind==='patch')add('pickup_tyre',v.x+2,.15,v.z)
  street.draw(add)
  train(c,v,run.t,run.seed,add)
  if(run.dest)guides(c,t,v,run.arcs,run.dest,add)
- if(run.dest){
+ if(run.dest&&(run.taken||run.aboard.length)){
  const p=c.point(run.dest.edge,run.dest.at)
  add(run.taken?'helper':'nurse',p.x,.14,p.z,street.age*.5)
  if(run.loading)add('stretcher',p.x+2,.14,p.z,v.angle)
@@ -313,11 +358,11 @@ async function boot(){
  }
  function update(){
  const people:Patient[]=run.aboard,p=people[0],q:Call=run.board.find((x:Call)=>x.id===ring),loading=run.loading
- hud(c,v,clock(run.t),run.score,+run.streak.toFixed(1),[1,1,1,1],run.siren?'Siren on':run.marks+' marks',[['Tab','Calls'],['H','Siren'],['M','Map'],...(p?[['O','Air']]:[]),...(run.dest?[['R','Roads']]:[]),['Esc','Pause']],run.arcs,run.board.map((b:Call)=>[b.triage,Math.max(0,Math.ceil(b.hold-run.t+b.t))]))
+ hud(c,v,clock(run.t),run.score,+run.streak.toFixed(1),[run.needs.fuel,run.needs.water,run.needs.food,run.needs.tyre],run.engineOff?'Engine off':(run.siren?'Siren · ':'')+run.marks+' · Tk '+run.money,[['Tab','Calls'],['H','Siren'],['M','Map'],...(p?[['O','Air']]:[]),...(run.dest?[['R','Roads']]:[]),['Esc','Pause']],run.arcs,run.board.map((b:Call)=>[b.triage,Math.max(0,Math.ceil(b.hold-run.t+b.t))]))
  const dist=distance()
  $('#trip').innerHTML=run.dest?trip({min:Math.max(0,Math.round((run.eta||0))),title:run.dest.name,line:loading?'Loading · '+Math.ceil(loading.left)+' s':(run.taken?'Pickup · ':'')+Math.round(dist*2)+' m away',ahead:trafficBar(t,run.arcs,phone()?12:20),vital:p?[vitalAt(p,run.t),minutesLeft(p,run.t)]:null}):''
- const sug=run.suggestion
- $('#prompt').innerHTML=gate?chip('red',title('Rail gate · '+Math.ceil(gate)+' min')):sug?panel('paper',[4,8],title(sug.offRoute?'Off route':'Save '+sug.gainMin+' min')+button('roads','R · Turn','mustard')+button('stay','F · Stay')):ramp?button('ramp',v.up?'U · Go up':'U · Stay below','mustard'):loading?chip('ink',title('Loading · '+Math.ceil(loading.left)+' s')):run.dest&&dist<24?chip('ink',title(run.taken?'Stop and hold E':'Stop at the door')+(run.taken?button('hold','Load','mustard'):'')):until>street.age?chip('ink',title(flash)):q&&street.age<ringEnd?panel('paper',[4,8],tri(q.triage)+title(textOf(q,c).title)+button('answer','Calls','mustard')+button('wait','Wait')):''
+ const sug=run.suggestion,stop=serviceCard(world,v,run)
+ $('#prompt').innerHTML=gate?chip('red',title('Rail gate · '+Math.ceil(gate)+' min')):sug?panel('paper',[4,8],title(sug.offRoute?'Off route':'Save '+sug.gainMin+' min')+button('roads','R · Turn','mustard')+button('stay','F · Stay')):ramp?button('ramp',v.up?'U · Go up':'U · Stay below','mustard'):loading?chip('ink',title('Loading · '+Math.ceil(loading.left)+' s')):run.dest&&dist<24?chip('ink',title(run.taken?'Stop and hold E':'Stop at the door')+(run.taken?button('hold','Load','mustard'):'')):stop&&(!q||street.age>=ringEnd||!!run.work)?stop:until>street.age?chip('ink',title(flash)):q&&street.age<ringEnd?panel('paper',[4,8],tri(q.triage)+title(textOf(q,c).title)+button('answer','Calls','mustard')+button('wait','Wait')):''
  }
  let ready=false;bind();start();ready=true;show('title')
  addEventListener('pointerdown',e=>{if((e.target as Element).closest('[data-act="hold"]'))held.add('KeyE')})
