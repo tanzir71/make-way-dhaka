@@ -19,3 +19,25 @@ a{color:inherit}.mark{z-index:100}
 [data-name="Place sign"] .t-title{display:none}
 [data-name="Score"]{top:10px!important;right:14px!important}
 }
+[hidden]{display:none!important}
+#sheet:not(:empty){display:grid;place-items:center;background:rgba(14,42,46,.52);padding:16px 16px 40px}
+#sheet.title{padding:0;background:var(--ink)}
+.splash{width:100%;height:100%;background:url('/cover.jpg') center/cover;position:absolute;inset:0}
+.menu{position:relative;justify-content:center;height:100%;padding:32px 5vw 44px;background:url('/img/dither.png') left/100% 100% no-repeat;width:min(880px,100%)}
+.choices{width:fit-content;margin-top:20px}.choices button{justify-content:flex-start;min-width:220px}
+.attribution{position:absolute;bottom:20px}
+.btn{justify-content:center;min-height:38px;flex:none;touch-action:manipulation}
+.btn:hover,.btn:focus-visible{color:var(--mustard)}
+.p-mustard:hover,.p-mustard:focus-visible{color:var(--teal)}
+.btn:active{transform:translateY(2px)}
+.card{max-width:min(480px,94vw);max-height:calc(100dvh - 64px);overflow:auto}
+.atlas{display:flex;background:var(--ink);position:absolute;inset:0;align-items:center;justify-content:center}
+.side{max-height:100%;overflow:auto;padding:20px 22px 48px;width:min(460px,55vw)}
+.geo{position:relative;min-width:0}
+.geo canvas{display:block;height:min(92dvh,72vw);image-rendering:pixelated;cursor:pointer}
+.geo span{position:absolute;left:6px;bottom:6px;background:var(--ink)}
+#prompt{position:absolute;bottom:18%;left:50%;transform:translateX(-50%)}
+[data-name="Chart window"],[data-name="Trip"],[data-name="Place sign"],#prompt,.tapbar{pointer-events:auto;cursor:pointer}
+.tapbar{position:absolute;bottom:28px;right:106px}
+@media(max-height:550px){.menu{padding:10px 4vw 34px;gap:4px}.choices{margin-top:0;gap:0}.attribution{bottom:8px}.tapbar{flex-direction:column}.side{padding:12px 8px 32px}.card{max-height:calc(100dvh - 52px)}}
+@media(max-width:560px){.splash{background-position:65% center}.menu{background-color:rgba(14,42,46,.52)}.side .btn{white-space:normal;height:auto}.tapbar{bottom:126px;right:14px;flex-direction:column}}

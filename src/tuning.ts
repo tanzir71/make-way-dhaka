@@ -73,3 +73,9 @@ export const SAVE = { key: 'make-way-dhaka', everyS: 15, keepRuns: 50, version: 
 
 export const DRIVE={stepS:1/60, topS:4.5,brakeMps2:9,reverseMps:5,coastMps2:3,offMps:8,fullTurnMps:8,turnDegS:80,fastDegS:30,kerbMps:6,radiusM:1.15,edgeM:60,gripPerS:9}
 export const VIEW={nearM:44,farM:76,leadS:.9,leanM:14,streamM:220,chunkM:32,shadowM:86}
+
+  export const MIX:Record<number,[string,number][]> = { 2: [['car_white', 4], ['car_silver', 4], ['car_black', 2], ['car_blue', 1], ['suv_white', 2], ['suv_red', 1], ['bus_red', 2], ['bus_blue', 2], ['bus_green', 2], ['double_decker', 1], ['cng', 6], ['motorbike', 5], ['truck', .4], ['leguna', 1]], 4: [['car_white', 4], ['car_silver', 3], ['car_black', 2], ['suv_white', 1], ['bus_blue', 1], ['bus_green', 1], ['cng', 7], ['motorbike', 6], ['rickshaw', 5], ['rickshaw_blue', 4], ['rickshaw_gold', 3], ['leguna', 2]], 5: [['car_white', 2], ['car_silver', 1], ['cng', 5], ['motorbike', 4], ['rickshaw', 7], ['rickshaw_blue', 6], ['rickshaw_gold', 5], ['load_van', 2]], 6: [['cng', 2], ['motorbike', 3], ['rickshaw', 7], ['rickshaw_blue', 6], ['rickshaw_gold', 5], ['load_van', 2]] };
+  export const LONG:Record<string,number> = { bus_red: 10, bus_blue: 10, bus_green: 9, double_decker: 10.4, truck: 8.4, leguna: 5.2, car_white: 5, car_silver: 5, car_black: 5, car_blue: 5, suv_white: 5.2, suv_red: 5.2, cng: 3.4, motorbike: 2.7, rickshaw: 3.2, rickshaw_blue: 3.2, rickshaw_gold: 3.2, load_van: 3.2 };
+
+export const FLOW={spawnM:160,despawnM:220,partM:35,gapM:3.2,crashMps:4,nearMps:7,nearM:1,capacity:1100,refreshS:1.25,walkMps:1.4,graceS:1.5}
+export const STOP={pickupM:8,bayM:10,stopMps:1.2,rangeM:6,fillS:9,spareS:12,patchS:6,mealS:8,rimS:4,restartS:6,floodMps:4.2}

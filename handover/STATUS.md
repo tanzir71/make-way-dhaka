@@ -11,3 +11,9 @@ Decisions and changes
 - The first pass uses automatic ramp entry, a square area around the van for ground and per-edge chunks for lots. Detail passes and performance checks are due in milestones 8 and 9.
 
 Next up are traffic, hazards, the map and saves.
+  
+## 2 · Drive through traffic and race to a hospital
+
+Added the seeded city and street traffic, roadside hazards, crossings, siren, close passes, city chart, temporary races, three-crash ending, title, pause, past shifts, autosave and file transfer. Chrome opened and drove without console errors. Race predictions and elapsed times are kept in the current save.
+
+The first traffic pass pools vehicles by road, with simple junction exits and lane movement. It still needs the final calibration. The map uses a hospital list alongside the H markers so nearby hospitals can be selected precisely. Next comes the dispatch board and patients.
