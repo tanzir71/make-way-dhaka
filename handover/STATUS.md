@@ -41,3 +41,9 @@ The mission code calls the driving wear function act.wear and uses act.drive for
 Enabled all call kinds and twists, four scene variants, constrained passenger selection, the 45-minute transfer rule, held roads and escorts. Build and drive check passed.
 
 The transfer logic uses the reference roughness of 2 for corridor passengers. The four scenes use nearby models and a paramedic. Extra twists are presented as dispatch notes with the supplied game effects. Next are shift setup and weather.
+  
+## 7 · Start a seeded shift in any season
+
+Shift setup now accepts driver, seed, season and hospital. Added visible event scenes, weather and changing light, rain, flood stalls, night lamps and vehicle and person variants. Rebuilt and drove in Chrome.
+
+Seasonal rainfall is seeded by time. Street event scenes use representative groups and simplified barriers. Menu and phone finishing, audio, offline, sharing and detail levels remain.

@@ -41,3 +41,10 @@ a{color:inherit}.mark{z-index:100}
 [data-name='Helm'],[data-name='Meters']{pointer-events:auto;cursor:pointer}.tapbar{position:absolute;bottom:28px;right:106px}
 @media(max-height:550px){.menu{padding:10px 4vw 34px;gap:4px}.choices{margin-top:0;gap:0}.attribution{bottom:8px}.tapbar{flex-direction:column}.side{padding:12px 8px 32px}.card{max-height:calc(100dvh - 52px)}}
 @media(max-width:560px){.splash{background-position:65% center}.menu{background-color:rgba(14,42,46,.52)}.side .btn{white-space:normal;height:auto}.tapbar{bottom:126px;right:14px;flex-direction:column}}
+#sheet.setup{background:var(--ink);overflow:auto;display:block}
+.setupBody{width:fit-content;margin:5vh auto;max-width:100%}
+.wrap{flex-wrap:wrap}
+.setupBody button{cursor:pointer;align-items:center}
+.setupBody input,.setupBody select{background:var(--raise);color:var(--paper);max-width:260px}
+.setupBody option{background:var(--raise)}
+@media(max-height:540px),(max-width:780px){.setupBody{margin:0 auto;gap:6px}.setupBody img{display:none}.setupBody [data-name^="person"]{display:none!important}.setupBody .g12{gap:4px}.setupBody .wrap{gap:4px}.setupBody .t-big{font:37.333px/32px 'Jersey 10'}}

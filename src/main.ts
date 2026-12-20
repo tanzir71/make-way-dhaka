@@ -1,3 +1,5 @@
+import {defaults,setupPage,SEASONS} from './ui/setup'
+import {Events,weather} from './sim/weather'
 import {options,recheck,timeOf,type Route} from './jobs/routes'
 import {gateDown,incident} from './jobs/events'
 import {guides,trafficBar,train} from './sim/roads'
@@ -32,14 +34,16 @@ async function boot(){
  const held=input.held
  let run:any,t:ReturnType<typeof makeTraffic>,street:Street,screen='',playing=false,persistent=saves.persistent
  const dispatch=new Worker(new URL('./jobs/dispatch.worker.ts',import.meta.url),{type:'module'})
+ const events=new Events()
+ let setup=defaults()
  let generation=0,pending=false,selected=0,ring='',ringEnd=0
  let ui=0,saveIn=SAVE.everyS,cooldown=0,flash='',until=0
  function start(data?:any,seed=newSeed()){
  generation++;pending=false;ring='';selected=0
- run=data?.board?data:{...newShift({seed,season:'winter',at:c.hospitals[4]}),siren:false,arcs:[],logs:[],path:[]}
- Object.assign(v,run.pose||spawn(c,c.hospitals[4]));Object.assign(prev,v)
+ run=data?.board?data:{...newShift({seed,season:setup.season,driver:setup.driver,at:c.hospitals[setup.park]}),park:setup.park,siren:false,arcs:[],logs:[],path:[]}
+ Object.assign(v,run.pose||spawn(c,run.at));Object.assign(prev,v)
  t=makeTraffic(c,run);if(data?.traffic)t.load(data.traffic);else t.settle(run.t)
- street=new Street(world,t);view.ox=Infinity;view.x=v.x;view.z=v.z
+ events.minute(t);street=new Street(world,t);view.ox=Infinity;view.x=v.x;view.z=v.z
  playing=true;show('');if(run.receipt)show('receipt');if(run.doctor)show('doctor');if(ready)save()
  }
  function save(){
@@ -48,11 +52,12 @@ async function boot(){
  function pop(text:string,duration=1.5){flash=text;until=street.age+duration;ui=0}
  function finish(reason:string){
  playing=false;run.over={place:reason}
- saves.addRun(summary(run,Date.now()))
+ saves.addRun({...summary(run,Date.now()),park:run.park??4})
  saves.clearRun();show('over')
  }
  function show(name:string){
  screen=name;ui=0;held.clear();sheet.innerHTML='';$('#hud').hidden=!!name;sheet.className=name
+ if(name==='setup')sheet.innerHTML=setupPage(c,setup)
  if(name==='title'){playing=false;sheet.innerHTML=titleScreen(saves.loadRun(),persistent)}
  if(name==='pause'){save();sheet.innerHTML=box('Paused',title(clock(run.t)+' · '+run.marks+' marks')+button('back','Resume','mustard')+button('map','City map')+button('export','Export')+button('title','Save and quit'))}
  if(name==='history')sheet.innerHTML=history(saves.runs())
@@ -69,7 +74,19 @@ async function boot(){
  }
  function action(key:string):void{
  const [cmd,val]=key.split(':'),i=Number(val)
- if(cmd==='new'||cmd==='replay')return start(null,cmd==='replay'?String(saves.runs()[i].seed):newSeed())
+ if(cmd==='new'){setup=defaults();show('setup');return}
+ if(cmd==='replay'){
+ const past=saves.runs()[i];setup={...defaults(),seed:String(past.seed).slice(0,36),season:SEASONS.includes(past.season)?past.season:'winter',park:c.hospitals[past.park]?Number(past.park):4};return show('setup')
+ }
+ if(screen==='setup'){
+ setup.seed=$<HTMLInputElement>('#seed').value.trim().replace(/[^\p{L}\p{N}\p{M} _-]/gu,'')||newSeed()
+ setup.park=Number($<HTMLSelectElement>('#park').value)
+ if(cmd==='seed')setup.seed=newSeed()
+ if(cmd==='driver')setup.driver=i?'rima':'rahim'
+ if(cmd==='season')setup.season=SEASONS[i]
+ if(cmd==='begin'){start(null,setup.seed);return}
+ if(cmd!=='title')return show('setup')
+ }
  if(cmd==='resume')return start(saves.loadRun())
  if(cmd==='title'||cmd==='history')return show(cmd)
  if(cmd==='back')return show(playing?(run.receipt?'receipt':run.doctor?'doctor':''):'title')
@@ -349,7 +366,7 @@ async function boot(){
  function tick(){
  const dt=DRIVE.stepS
  run.t+=dt*CLOCK.minPerS;cooldown-=dt;saveIn-=dt
- if(run.t>=t.S.t+1){t.step();minute();if(screen==='map')show('map')}
+ if(run.t>=t.S.t+1){t.step();events.minute(t);minute();if(screen==='map')show('map')}
  if(saveIn<=0)save()
  const fuel=run.needs.fuel
  act.wear(run,0,dt,{hot:run.season==='storms'})
@@ -363,6 +380,10 @@ async function boot(){
  else if(stop==='patch'&&run.leak&&run.money>=PRICE.patch)run.work={kind:'patch',left:STOP.patchS}
  else if(run.leak&&run.spares)run.work={kind:'spare',left:STOP.spareS}
  }
+ events.step(c,v,rightOfWay(run))
+ if(run.drowned>0){run.drowned-=dt;v.speed=0;return}
+ if(events.water&&Math.abs(v.speed)>STOP.floodMps){run.drowned=STOP.restartS;v.speed=0;bump('pothole');return}
+ if(events.block){v.speed=0;return}
  const handle=act.handling(run)
  if(!run.needs.tyre&&Math.abs(v.speed)>0&&(run.rim=(run.rim||0)+dt)>=STOP.rimS){run.rim=0;bump('pothole')}
  const gas=run.engineOff?0:held.has('Space')?-1:(pressed('KeyS','ArrowDown')?-1:pressed('KeyW','ArrowUp')||Number(input.go)||input.y)
@@ -377,7 +398,9 @@ async function boot(){
  function draw(add:Add){
  if(!run.needs.fuel)for(let i=0;i<3;i++)add(['helper','man_lungi','worker'][i],v.x-Math.sin(v.angle)*3.4+Math.cos(v.angle)*(i-1),.15,v.z-Math.cos(v.angle)*3.4-Math.sin(v.angle)*(i-1),v.angle)
  if(run.work?.kind==='spare'||run.work?.kind==='patch')add('pickup_tyre',v.x+2,.15,v.z)
- street.draw(add)
+ street.draw(add);events.draw(c,v,add,rightOfWay(run))
+ if(run.work)add(run.driver==='rima'?'driver_f':'driver_m',v.x+2,.14,v.z,v.angle)
+ if(run.doctor)add('doctor',v.x+2,.14,v.z,v.angle)
  train(c,v,run.t,run.seed,add)
  if(run.escort&&run.t<run.escort.until){
  for(const side of [-1,1])add('police_bike',v.x+Math.sin(v.angle)*8+side*Math.cos(v.angle)*2,.14+v.y,v.z+Math.cos(v.angle)*8-side*Math.sin(v.angle)*2,v.angle)
@@ -407,7 +430,7 @@ async function boot(){
  const dist=distance()
  $('#trip').innerHTML=run.dest?trip({min:Math.max(0,Math.round((run.eta||0))),title:run.dest.name,line:run.escort&&run.escort.until>run.t?'Green corridor · '+Math.ceil(run.escort.until-run.t)+' min':loading?'Loading · '+Math.ceil(loading.left)+' s':(run.taken?'Pickup · ':'')+Math.round(dist*2)+' m away',ahead:trafficBar(t,run.arcs,phone()?12:20),vital:p?[vitalAt(p,run.t),minutesLeft(p,run.t)]:null}):''
  const sug=run.suggestion,stop=serviceCard(world,v,run)
- $('#prompt').innerHTML=gate?chip('red',title('Rail gate · '+Math.ceil(gate)+' min')):sug?panel('paper',[4,8],title(sug.offRoute?'Off route':'Save '+sug.gainMin+' min')+button('roads','R · Turn','mustard')+button('stay','F · Stay')):ramp?button('ramp',v.up?'U · Go up':'U · Stay below','mustard'):loading?chip('ink',title('Loading · '+Math.ceil(loading.left)+' s')):run.dest&&dist<24?chip('ink',title(run.taken?'Stop and hold E':'Stop at the door')+(run.taken?button('hold','Load','mustard'):'')):stop&&(!q||street.age>=ringEnd||!!run.work)?stop:until>street.age?chip('ink',title(flash)):q&&street.age<ringEnd?panel('paper',[4,8],tri(q.triage)+title(textOf(q,c).title)+button('answer','Calls','mustard')+button('wait','Wait')):''
+ $('#prompt').innerHTML=gate?chip('red',title('Rail gate · '+Math.ceil(gate)+' min')):sug?panel('paper',[4,8],title(sug.offRoute?'Off route':'Save '+sug.gainMin+' min')+button('roads','R · Turn','mustard')+button('stay','F · Stay')):ramp?button('ramp',v.up?'U · Go up':'U · Stay below','mustard'):loading?chip('ink',title('Loading · '+Math.ceil(loading.left)+' s')):run.dest&&dist<24?chip('ink',title(run.taken?'Stop and hold E':'Stop at the door')+(run.taken?button('hold','Load','mustard'):'')):run.drowned>0?chip('red',title('Restart · '+Math.ceil(run.drowned)+' s')):events.alert?chip(events.water?'red':'ink',title(events.alert)):stop&&(!q||street.age>=ringEnd||!!run.work)?stop:until>street.age?chip('ink',title(flash)):q&&street.age<ringEnd?panel('paper',[4,8],tri(q.triage)+title(textOf(q,c).title)+button('answer','Calls','mustard')+button('wait','Wait')):''
  }
  let ready=false;bind();start();ready=true;show('title')
  addEventListener('pointerdown',e=>{if((e.target as Element).closest('[data-act="hold"]'))held.add('KeyE')})
@@ -424,6 +447,7 @@ async function boot(){
  if(playing&&screen!=='pause')tick()
  remaining-=DRIVE.stepS
  }
+ if(!screen||!view.tile)view.climate(weather(run.season,run.t,t.q[v.edge*2]>.9),run.t,v)
  if(!screen||!view.tile)view.draw(v,prev,remaining/DRIVE.stepS,dt,draw)
  ui-=dt;if(!screen&&ui<=0){update();ui=.15}
  requestAnimationFrame(frame)

@@ -55,6 +55,7 @@ export class Street{
  weight*=hash(d,Math.round(at),lane+9)
  let model=mix[0][0]
  for(const row of mix)if((weight-=row[1])<=0){model=row[0];break}
+ if(t.S.t%1440>1260&&e.c<=3&&r>.83)model='truck'
  const length=LONG[model]
  s+=length+Math.max(.9,(1-q)**2*90*(.4+r))
  if(dist>F.spawnM||dist<(initial?14:90)||this.cars.length>=F.capacity||r>q*1.25+.05)continue
