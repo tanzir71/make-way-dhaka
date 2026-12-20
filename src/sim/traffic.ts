@@ -1,4 +1,4 @@
-import { FLOW as F, ROAD, MIX, LONG, DRIVE, TRAFFIC, LIMITS } from '../tuning'
+import { FLOW as F, ROAD, MIX, LONG, DRIVE, VERGE_M, LIMITS } from '../tuning'
 import type { Chunks } from '../world/chunks'
 import { hash } from '../world/world.js'
 import { roadside, ROADSIDE } from '../jobs/events'
@@ -29,7 +29,8 @@ type Car = {
   r: number
   close: boolean
   passed: boolean
-  alive: boolean
+  brakeMps2: number
+  yaw: number
 }
 type Hazard = {
   visibleS: number
@@ -80,6 +81,30 @@ export function clearance(v: Van, car: Car, half = 1.17) {
     Math.abs(x * a + z * b) - car.length * 0.5 - half - 1.15 * Math.abs(Math.cos(r)),
   )
 }
+const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
+const laneOrder = (a: Car, b: Car) => a.d - b.d || a.lane - b.lane || (a.d & 1 ? b.s - a.s : a.s - b.s)
+
+// Distances run from the divider to the left kerb in each driver's direction.
+// Pack each group from the ambulance outwards, leaving room for the next lane.
+function pullAside(car: Car, roadClass: number, pathM: number, baseM: number, gapM: number) {
+  const road = ROAD[roadClass],
+    width = road.halfM / road.lanes
+  const inside = F.laneMarginM
+  const outside = road.halfM - F.laneMarginM + Math.min(VERGE_M[roadClass], F.shoulderM)
+  const bias = pathM <= road.halfM / 2 ? -F.splitBiasM : F.splitBiasM
+  const split = clamp(Math.round((pathM + bias) / width), 0, road.lanes)
+  const target =
+    car.lane < split
+      ? Math.min(baseM - F.pullAsideM, pathM - gapM - (split - car.lane - 1) * F.sideSpacingM)
+      : Math.max(baseM + F.pullAsideM, pathM + gapM + (car.lane - split) * F.sideSpacingM)
+  return (
+    clamp(
+      target,
+      inside + car.lane * F.sideSpacingM,
+      outside - (road.lanes - car.lane - 1) * F.sideSpacingM,
+    ) - baseM
+  )
+}
 export class Street {
   cars: Car[] = []
   pool: Car[] = []
@@ -88,6 +113,7 @@ export class Street {
   warning = ''
   private readonly pos = { x: 0, z: 0, dx: 0, dz: 0 }
   private readonly driver = { siren: 0, aboard: false }
+  private orderedCount = 0
   private refreshX = Infinity
   private refreshZ = Infinity
   age = 0
@@ -99,6 +125,7 @@ export class Street {
     public t: Traffic,
   ) {}
   clearRoads(arcs: number[]) {
+    this.orderedCount = 0
     const held = new Set(arcs.map((d) => d >> 1))
     this.cars = this.cars.filter((a) => {
       if (!held.has(a.d >> 1)) return true
@@ -181,7 +208,7 @@ export class Street {
               }
             if (t.S.t % 1440 > 1260 && e.c <= 3 && r > 0.83) model = 'truck'
             const length = LONG[model]
-            s += length + Math.max(0.9, (1 - q) ** 2 * 90 * (0.4 + r))
+            s += length + Math.max(F.queueGapM, (1 - q) ** 2 * 90 * (0.4 + r))
             if (
               dist > F.spawnM ||
               dist < (initial ? 14 : 90) ||
@@ -191,7 +218,10 @@ export class Street {
               continue
             if (
               this.cars.some(
-                (a) => a.d === d && a.lane === lane && Math.abs(a.s - at) < (a.length + length) * 0.5 + 0.9,
+                (a) =>
+                  a.d === d &&
+                  a.lane === lane &&
+                  Math.abs(a.s - at) < (a.length + length) * 0.5 + F.queueGapM,
               )
             )
               continue
@@ -210,8 +240,9 @@ export class Street {
               r,
               close: false,
               passed: false,
-              alive: true,
-              speed: 0,
+              brakeMps2: 0,
+              yaw: 0,
+              speed: t.plain(d),
             })
             this.cars.push(car)
           }
@@ -249,7 +280,7 @@ export class Street {
       if (
         other.d === best &&
         other.lane === lane &&
-        Math.abs(other.s - s) < (car.length + other.length) * 0.5
+        Math.abs(other.s - s) < (car.length + other.length) * 0.5 + F.queueGapM
       ) {
         car.s = car.d & 1 ? 0.01 : e.m - 0.01
         car.speed = 0
@@ -259,8 +290,30 @@ export class Street {
     car.s = s
     car.lane = lane
     car.offset = 0
+    car.yaw = 0
     return true
   }
+  private updateLanes(v: Van) {
+    let reorder = this.orderedCount !== this.cars.length
+    for (let i = this.cars.length - 1; i >= 0; i--) {
+      const car = this.cars[i]
+      if ((car.x - v.x) ** 2 + (car.z - v.z) ** 2 <= F.despawnM ** 2) {
+        if (car.s > 0 && car.s < this.w.city.E[car.d >> 1].m) continue
+        reorder = true
+        if (this.nextArc(car)) continue
+      }
+      this.pool.push(car)
+      this.cars[i] = this.cars[this.cars.length - 1]
+      this.cars.pop()
+      reorder = true
+    }
+    // Cars cannot overtake in their own lane. Only insertions and exits change the order.
+    if (reorder) {
+      this.cars.sort(laneOrder)
+      this.orderedCount = this.cars.length
+    }
+  }
+
   step(
     v: Van,
     siren: boolean,
@@ -280,62 +333,107 @@ export class Street {
       this.populate(v)
       this.refresh = F.refreshS
     }
+    this.updateLanes(v)
     const a = Math.sin(v.angle),
       b = Math.cos(v.angle)
+    const centre = c.point(v.edge, v.at, this.pos)
+    const vanLeftM = (v.x - centre.x) * centre.dz - (v.z - centre.z) * centre.dx
+    const radius = F.partM + Math.max(0, v.speed) * F.approachS + (aboard ? F.priorityLeadM : 0)
+    const gapM = Math.min(F.maxGapM, (aboard ? F.gapM : F.emptyGapM) * strength)
     this.driver.aboard = aboard
     this.driver.siren = siren ? strength : 0
+    let leader: Car | undefined
+    let speedLimit = Infinity
     for (let i = this.cars.length - 1; i >= 0; i--) {
       const car = this.cars[i]
       const dx = car.x - v.x,
         dz = car.z - v.z,
-        d2 = dx * dx + dz * dz,
-        ahead = dx * a + dz * b
-      if (d2 > F.despawnM ** 2 || ((car.s <= 0 || car.s >= c.E[car.d >> 1].m) && !this.nextArc(car))) {
-        this.pool.push(car)
-        this.cars[i] = this.cars[this.cars.length - 1]
-        this.cars.pop()
-        continue
-      }
+        d2 = dx * dx + dz * dz
+      const ahead = dx * a + dz * b,
+        across = dx * b - dz * a
       const k = car.d >> 1,
         e = c.E[k],
         rd = ROAD[e.c],
         sign = car.d & 1 ? -1 : 1
-      const q = t.q[car.d]
-      const part =
-        siren && d2 < F.partM ** 2 && ahead > -5 && q < TRAFFIC.lockedAt && (aboard || car.r < 0.33)
-      const react = car.model.startsWith('rickshaw') ? 0.55 : car.length > 7 ? 0.4 : 1
-      const target = part ? Math.min((rd.halfM / rd.lanes) * 0.79, F.gapM * strength) : 0
-      car.offset += (target - car.offset) * dt * react * (4 - 2 * Math.min(1, q))
-      const inLane =
-        ahead > 0 && ahead < F.partM && Math.abs(dx * b - dz * a) < rd.halfM / rd.lanes && k === v.edge
-      const yieldSpeed = t.speed(car.d, this.driver)
-      car.speed =
-        (inLane && siren && !aboard ? yieldSpeed : t.plain(car.d)) *
-        (car.length > 8 && Math.sin(this.age * 0.4 + car.r * 120) > 0.93 ? 0.15 : 1)
-      if (ahead < 0 && Math.abs(ahead) < car.length * 0.5 + 4 && Math.abs(dx * b - dz * a) < 2) car.speed = 0
+      const q = t.q[car.d],
+        laneM = rd.halfM / rd.lanes
+      const baseM = laneM * (car.lane + 0.5) + (car.r - 0.5) * 0.65
+      const closeLevel = Math.abs(v.y - car.y) < F.sameLevelM
+      const range = radius + (car.brakeMps2 ? F.releaseM : 0)
+      const plainSpeed = t.plain(car.d)
+      // Start braking early enough that traffic arriving from behind stops behind the rear doors.
+      // Use the lane's normal speed so a slowing car stays in the yielding zone.
+      const brakingM = (Math.max(0, plainSpeed - v.speed) * F.hardStopS) / 2
+      let yieldNow =
+        siren && closeLevel && d2 <= range * range && ahead > -F.behindM - car.length / 2 - brakingM
+      let target = 0,
+        stopLineM = Infinity
+      if (yieldNow) {
+        const sin = Math.sin(car.ry),
+          cos = Math.cos(car.ry)
+        const alignment = sin * a + cos * b
+        if (Math.abs(alignment) < F.crossingCos) {
+          // A car already in the ambulance's path must finish crossing before it stops.
+          const toPathM = -across / (sin * b - cos * a)
+          const bufferM = car.length / 2 + half + F.crossingMarginM
+          if (toPathM > bufferM) stopLineM = toPathM - bufferM
+          else if (toPathM > -bufferM) yieldNow = false
+        } else {
+          const pathM = k === v.edge ? sign * vanLeftM : baseM + car.offset - across / alignment
+          target = pullAside(car, e.c, pathM, baseM, gapM)
+        }
+      }
+      // Keep a clear flank even when the driver switches off the siren mid-pass.
+      const alongside =
+        closeLevel && Math.abs(ahead) < car.length / 2 + F.flankM && Math.abs(across) < laneM + gapM
+      if (alongside && car.offset && (!yieldNow || target * car.offset < 0)) target = car.offset
+      const react = car.model.startsWith('rickshaw') ? F.slowFactor : car.length > 7 ? F.heavyFactor : 1
+      const slide = (yieldNow ? F.slideMps * react * (aboard ? F.priorityFactor : 1) : F.returnMps) * dt
+      const lateral = clamp(target - car.offset, -slide, slide)
+      car.offset += lateral
+      car.yaw =
+        F.maxYawRad * clamp(lateral / slide, -1, 1) * Math.min(1, Math.abs(target - car.offset) / F.alignM)
+      if (yieldNow) {
+        if (!car.brakeMps2) car.brakeMps2 = Math.max(F.brakeMps2, car.speed / F.hardStopS)
+        car.speed = Math.max(0, car.speed - car.brakeMps2 * dt)
+        if (car.speed * dt >= stopLineM) car.speed = 0
+      } else {
+        car.brakeMps2 = 0
+        const cruise =
+          plainSpeed * (car.length > 8 && Math.sin(this.age * 0.4 + car.r * 120) > 0.93 ? 0.15 : 1)
+        car.speed = Math.min(cruise, car.speed + F.restartMps2 * dt)
+      }
+      if (alongside && ahead < 0 && Math.abs(across) < 2) car.speed = 0
+      if (leader && leader.d === car.d && leader.lane === car.lane) {
+        const room = sign * (leader.s - car.s) - (leader.length + car.length) * 0.5 - F.queueGapM
+        const stoppingSpeed = Math.sqrt(
+          leader.speed ** 2 + 2 * F.brakeMps2 * Math.max(0, room - leader.speed * dt),
+        )
+        car.speed = room < 1e-6 ? 0 : Math.min(car.speed, stoppingSpeed, room / dt)
+      }
+      leader = car
       car.s += sign * car.speed * dt
       const p = c.point(k, car.s, this.pos),
-        off = -sign * ((rd.halfM / rd.lanes) * (car.lane + 0.5) + (car.r - 0.5) * 0.65 + car.offset)
+        off = -sign * (baseM + car.offset)
       car.x = p.x - p.dz * off
       car.z = p.z + p.dx * off
       car.y = c.deckY(k, car.s)
       car.ry = Math.atan2(sign * p.dx, sign * p.dz)
-      // Slow to the speed of a crowded lane as a gap opens. A clear path or an empty verge remains unrestricted.
-      if (
-        inLane &&
-        v.speed > 0 &&
-        v.inside >= 0 &&
-        q > F.congestionQ &&
-        v.side * sign < 0 &&
-        Math.abs(v.y - car.y) < 2.5
-      ) {
+      const inLane =
+        ahead > 0 && ahead < (yieldNow ? radius : F.partM) && Math.abs(across) < laneM && k === v.edge
+      // Pace a narrow passage through queued cars using the road card's travel speed.
+      // Apply braking once per step, regardless of how many vehicles are waiting.
+      if (inLane && v.speed > 0 && v.inside >= 0 && q > F.congestionQ && v.side * sign < 0 && closeLevel) {
         const distance = ahead - car.length * 0.5 - 2.6
-        const limit = part
+        const yieldSpeed = yieldNow
+          ? Math.max(plainSpeed, e.m / t.seconds(car.d, this.driver))
+          : t.speed(car.d, this.driver)
+        const limit = yieldNow
           ? yieldSpeed
           : Math.max(car.speed, Math.min(yieldSpeed, car.speed + Math.max(0, distance - 1.5) * 0.48))
-        if (distance < F.followM && v.speed > limit) v.speed = Math.max(limit, v.speed - DRIVE.brakeMps2 * dt)
+        if (yieldNow || distance < F.followM) speedLimit = Math.min(speedLimit, limit)
       }
-      if (d2 > 150 || Math.abs(v.y - car.y) > 2.5) continue
+      if (d2 > 150 || !closeLevel) continue
       const gap = clearance(v, car, half)
       if (gap < 0) {
         if (!car.passed && Math.abs(v.speed) > 1 && ahead * Math.sign(v.speed) > 0) {
@@ -353,6 +451,7 @@ export class Street {
         }
       }
     }
+    if (v.speed > speedLimit) v.speed = Math.max(speedLimit, v.speed - DRIVE.brakeMps2 * dt)
     this.warning = ''
     if (v.level) return
     let next = Infinity
@@ -400,7 +499,7 @@ export class Street {
     }
   }
   draw(add: Add) {
-    for (const c of this.cars) add(c.model, c.x, c.y + 0.13, c.z, c.ry)
+    for (const c of this.cars) add(c.model, c.x, c.y + 0.13, c.z, c.ry + c.yaw)
     for (const h of this.hazards) {
       if (h.kind === 'breaker') {
         for (let i = -h.halfM; i < h.halfM; i += 1.5)

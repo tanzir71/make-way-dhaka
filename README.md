@@ -15,6 +15,8 @@ The game runs on a laptop or phone with WebGL 2. To play without a connection, o
 3. When the phone rings, press Tab or tap the road sign. Select a caller to see how much time the others would have left. Pick a road and follow its chevrons.
 4. Stop beside the helper and hold E or the Load button. Compare hospital travel times and queues, then drive to the door. A doctor takes over if you run out of time. Three handovers end the shift.
 
+Press **H** or tap **Siren** to make nearby drivers pull over and stop. Give them a moment to clear a gap. Traffic starts moving again after you pass or switch the siren off. With a patient aboard, drivers react earlier and leave more space.
+
 | Action | Keyboard |
 |---|---|
 | Calls, choose, pass | Tab, 1–4, X |
@@ -39,10 +41,10 @@ Run `npm ci` and `npm run dev` with Node.js 22.12 or later. The game uses Vite, 
 
 | Command | Coverage |
 |---|---|
-| `npm test` | Driving, bumps, hazards, needs, handovers and saves |
+| `npm test` | Driving, siren response, queues, hazards, needs, handovers and saves |
 | `npm run test:missions` | Dispatch, city, routes and bot strategies. Append `-- --fast` for a shorter run |
 | `npm run test:seasons` | 200 routable dispatches per season |
-| `npm run test:roads` | 20 controlled trips, two jam runs and ten road visibility samples |
+| `npm run test:roads` | 20 controlled trips, three jam runs and ten road visibility samples |
 | `npm run test:journey` | Play, reload offline, resume and share on desktop and phone layouts |
 | `npm run test:stages` | Pickup, occupied save, hospital delivery, final handover and blocked storage |
 | `npm run test:frames` | Initial page resources, frame rate, draw calls and triangles |

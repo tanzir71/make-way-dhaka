@@ -79,3 +79,11 @@ All nine milestones have shipped. The next useful checks are real-device perform
 ### Published-site follow-up
 
 Verified the Pages bundle, driving and dispatch in a fresh Chrome session. Disconnecting during worker activation exposed a short interval before the tab was controlled. Pause now shows **Ready offline** after activation and a check for the current game bundle. A landscape layout keeps all six pause actions visible. Rebuilt and replayed the phone journey, including an offline reload after the indicator appeared.
+
+## Siren follow-up · Drivers pull over and stop
+
+Nearby vehicles on both sides of the road now make room and brake to a stop whenever the siren is on, including on the drive to a pickup. Drivers already crossing the ambulance’s path finish crossing first. Drivers approaching from behind leave space at the rear. Vehicles wait in lane order and accelerate again after the van passes or the siren goes off. Traffic on a separate deck stays in motion. A patient aboard still gets a wider gap and an earlier response.
+
+The first pass made some trips faster than their forecasts. The revised approach distance grows with speed, and the van slows once per simulation step while threading a crowded queue. All 20 controlled trips finished within 15% of their route estimates. On the same simulated jam, an empty ambulance took 191 seconds without the siren and 65 with it. Carrying a patient with the siren on took 28 seconds.
+
+All 17 simulation tests passed, including seven new checks for yielding, junctions, clearance, stopping and restart. The production build and Chrome keyboard and phone-layout checks passed without console errors. Phone checks used touch emulation. The next useful play check is how the gaps feel on a real phone at busy junctions.

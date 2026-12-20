@@ -9,7 +9,7 @@ import { DRIVE, ROAD, VIEW } from '../src/tuning.ts'
 const city = loadCity(),
   quiet = () => {},
   t = makeTraffic(city, { seed: 'honesty', season: 'winter' })
-function travel(k, q, aboard) {
+function travel(k, q, aboard, siren = true) {
   const e = city.E[k],
     from = { edge: k, at: 32 },
     to = { edge: k, at: Math.min(e.m - 32, 492) },
@@ -19,7 +19,7 @@ function travel(k, q, aboard) {
   t.goal.fill(q)
   const street = new Street(w, t),
     v = spawn(city, from),
-    plan = options(city, t, from, to, { aboard })[0]
+    plan = options(city, t, from, to, { aboard, siren: Number(siren) })[0]
   const off = (rd.halfM / rd.lanes) * 0.5
   const p = city.point(k, 32)
   v.x = p.x + p.dz * off
@@ -30,12 +30,13 @@ function travel(k, q, aboard) {
     const a = Math.atan2(pt.x + pt.dz * off - v.x, pt.z - pt.dx * off - v.z) - v.angle
     const steering = Math.max(-1, Math.min(1, -Math.atan2(Math.sin(a), Math.cos(a)) * 3))
     drive(v, w, 1, steering, quiet)
-    street.step(v, true, aboard, quiet, quiet, quiet)
+    street.step(v, siren, aboard, quiet, quiet, quiet)
     if (v.at >= to.at || v.edge !== k) break
   }
   return {
     edge: k,
     flow: q,
+    siren,
     aboard,
     now: Math.round(plan.nowS),
     actual: Math.round(s),
@@ -60,9 +61,11 @@ console.log(
   'of',
   sample.length,
 )
-const empty = travel(roads[0], 1, false),
+const silent = travel(roads[0], 1, false, false),
+  empty = travel(roads[0], 1, false),
   patient = travel(roads[0], 1, true)
-console.log('jam', empty, patient)
+console.log('jam', silent, empty, patient)
+assert.ok(silent.finished && empty.actual < silent.actual)
 assert.equal(sample.length, 20)
 assert.ok(sample.every((q) => q.finished && Math.abs(q.error) <= 15))
 assert.ok(empty.finished && patient.finished && patient.actual * 2 < empty.actual)

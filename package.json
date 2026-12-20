@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node offline.mjs",
     "preview": "vite preview",
-    "test": "node --import tsx --test tests/sim.test.mjs",
+    "test": "node --import tsx --test tests/sim.test.mjs tests/siren.test.mjs",
     "test:missions": "node --import tsx tests/test.mjs public/world",
     "test:seasons": "node --import tsx tests/endless.mjs",
     "test:journey": "node tests/journey.mjs desktop && node tests/journey.mjs phone",
