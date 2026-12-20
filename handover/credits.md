@@ -18,3 +18,9 @@
 - Three.js, MIT
 - Models, sprites and screens made for this game
 - Music and sounds: add each one with its licence in milestone 8
+
+## Audio and geometry
+
+The music and effects are original Web Audio compositions. No third-party recordings are bundled. The four synchronized 240-second arrangements cover morning, congestion, urgent calls and night. The phone, two-tone siren, horn, rickshaw bell, rain and train are synthesized. The [audio source](../src/audio/sound.ts) is released under the MIT licence.
+
+Meshoptimizer by Arseny Kapoulkine, MIT. Used for level of detail.

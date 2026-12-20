@@ -12,10 +12,10 @@ export const box=(label:string,content:string,kind='paper')=>panel(kind,[14,16],
 export const credit='<a class="t-body mut attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Map data © OpenStreetMap contributors</a>'
 export function titleScreen(saved:any,persistent:boolean){
  return '<div class="splash"><div class="menu col g12"><span class="must">'+bangla('সাইড দেন',20,3)+'</span><h1>'+logo(innerHeight<560||innerWidth<620?4:7)+'</h1><div class="col g4 choices">'+
- (saved?button('resume','Resume · '+clock(saved.t),'mustard'):'')+button('new','New shift',saved?'ink':'mustard')+button('history','Past shifts')+button('map','City map')+
+ (saved?button('resume','Resume · '+clock(saved.t),'mustard'):'')+button('new','New shift',saved?'ink':'mustard')+button('history','Past shifts')+button('map','City map')+button('settings','Settings')+button('credits','Credits')+
  (persistent?'':body('Storage unavailable. This shift cannot be saved.','red'))+'</div>'+credit+'</div></div>'
 }
-export const history=(runs:any[])=>box('Past shifts','<div class="col g6">'+(runs.length?runs.map((r,i)=>button('replay:'+i,escape(r.score)+' · '+escape(r.seed)+' · '+escape(r.km)+' km')).join(''):body('Your completed shifts will appear here.'))+'</div>'+body('Export a copy before clearing your browser data. Safari may clear saves after a week away.')+'<div class="row g8">'+button('export','Export','teal')+button('import','Import')+button('title','Back')+'</div><input id="importFile" type="file" hidden><span id="importNote" class="t-body"></span>')
+export const history=(runs:any[])=>box('Past shifts','<div class="col g6">'+(runs.length?runs.map((r,i)=>button('replay:'+i,escape(r.score)+' · '+escape(r.seed)+' · '+escape(r.km)+' km'+(r.slow?' · Slow':''))).join(''):body('Your completed shifts will appear here.'))+'</div>'+body('Export a copy before clearing your browser data. Safari may clear saves after a week away.')+'<div class="row g8">'+button('export','Export','teal')+button('import','Import')+button('title','Back')+'</div><input id="importFile" type="file" hidden><span id="importNote" class="t-body"></span>')
 export function mapPage(c:City,t:Traffic,v:Van,playing:boolean,route:number[]){
  const sheet=document.querySelector('#sheet')!
  const list=c.hospitals.map((h,i)=>{const path=c.way(v,h,d=>t.seconds(d));return button('race:'+i,h.name+' · '+Math.ceil((path?.s||0)*.2)+' min')}).join('')
@@ -27,4 +27,4 @@ export function mapPage(c:City,t:Traffic,v:Van,playing:boolean,route:number[]){
  let best=300,idx=-1;c.hospitals.forEach((h,i)=>{const d=Math.hypot(h.x-x,h.z-z);if(d<best){best=d;idx=i}})
  if(idx>=0)sheet.querySelector<HTMLButtonElement>('[data-act="race:'+idx+'"]')?.click()}
 }
-export const ended=(score:number,why:string,seed:string)=>box('Shift over',bigScore(score)+title(why)+body(escape(seed))+'<div class="row g8">'+button('new','New shift','mustard')+button('title','Title')+button('export','Export')+'</div>','ink')
+export const ended=(score:number,why:string,seed:string)=>box('Shift over',bigScore(score)+title(why)+body(escape(seed))+'<div class="row g8">'+button('new','New shift','mustard')+button('title','Title')+button('share','PNG')+button('export','Export')+'</div>','ink')

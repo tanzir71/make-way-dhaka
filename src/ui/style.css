@@ -48,3 +48,45 @@ a{color:inherit}.mark{z-index:100}
 .setupBody input,.setupBody select{background:var(--raise);color:var(--paper);max-width:260px}
 .setupBody option{background:var(--raise)}
 @media(max-height:540px),(max-width:780px){.setupBody{margin:0 auto;gap:6px}.setupBody img{display:none}.setupBody [data-name^="person"]{display:none!important}.setupBody .g12{gap:4px}.setupBody .wrap{gap:4px}.setupBody .t-big{font:37.333px/32px 'Jersey 10'}}
+#rotate{display:none}
+body.clear :is(.btn,.t-body,.t-title,.t-head,.t-big,.t-hero,.cap){font-family:Arial,sans-serif;font-size:16px;line-height:1.25}
+body.clear :is(.t-big,.t-head,.t-hero){font-size:27px;font-weight:bold}
+body.reduced *{animation:none!important;transition:none!important}
+body.bnOnly [data-name="Place sign"] .t-title.must{display:none}
+.safe [data-traffic="2"],.safe [data-traffic="3"]{box-shadow:inset 0 2px var(--ink),inset 0 -2px var(--ink);border-bottom:4px dashed var(--ink)}
+.safe [data-traffic="3"]{border-top:4px dashed var(--ink)}
+#hud{inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);touch-action:none}
+.mark{right:calc(24px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom))}
+#sheet:not(:empty){padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+#hud [data-name="Keys"]{max-width:calc(100vw - 560px);flex-wrap:wrap;justify-content:center}
+#hud [data-name="Trip"]{max-width:38vw}
+#hud [data-name="Trip"] .row{flex-wrap:wrap}
+#hud [data-name="Trip"] .t-title{max-width:300px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#hud [data-name="Place sign"] .bn{max-width:100%}
+@media(min-width:2201px){#hud,#sheet,.mark{zoom:1.5}}
+@media(max-width:900px),(max-height:540px),(pointer:coarse){
+#hud [data-name="Trip"]{top:8px!important;padding:0 4px!important;max-width:40vw;gap:0}
+#hud [data-name="Place sign"]{max-width:28%;display:flex}
+#hud [data-name="Place sign"] .row{flex-wrap:nowrap}
+#hud [data-name="Trip"] .t-title{max-width:185px}
+#hud [data-name="Trip"] .t-head{font:27px/24px 'Jersey 15'}
+#hud [data-name="Trip"] [data-name="Road ahead"]{display:none}
+#prompt{bottom:25%;max-width:55vw;white-space:nowrap}
+#prompt .t-title{font:18.667px/20px 'Jersey 10'}
+.mark{right:calc(14px + env(safe-area-inset-right));bottom:calc(6px + env(safe-area-inset-bottom))}
+.atlas .side{padding-right:max(14px,env(safe-area-inset-right));padding-bottom:40px}
+.atlas .geo{max-width:42vw;overflow:hidden}
+.callback{padding:2px;gap:4px}
+.callback [data-name="Face"]{display:none!important}
+.board .callback .row,.board .callback .col{gap:0}
+}
+@media(max-height:510px){
+.menu{flex-flow:column wrap;justify-content:center;gap:6px;padding:24px 6vw 40px;background-color:rgba(14,42,46,.34)}
+.choices{max-height:calc(100dvh - 60px);margin-left:32px}
+.choices button{min-height:34px}
+.board .side,.roads .side{padding-top:8px;gap:6px}
+.setupBody{display:grid;grid-template-columns:1fr auto}
+.setupBody>.wrap{grid-column:1/-1}
+}
+@media(orientation:portrait) and (pointer:coarse){#rotate{display:flex;position:absolute;inset:0;background:var(--ink);color:var(--paper);z-index:80;align-items:center;justify-content:center;text-align:center}body:has(#sheet.title) #rotate{display:none}}
+@media(max-height:320px){.choices{overflow:auto}.menu{gap:2px}}

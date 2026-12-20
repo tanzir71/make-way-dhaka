@@ -1,3 +1,4 @@
+import {MeshoptSimplifier} from 'meshoptimizer/simplifier'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {RAIN,MOOD,C,U,propMat,flatMat} from './look.js'
@@ -7,7 +8,7 @@ import {VIEW,ROAD} from '../tuning'
 import {border,type Van} from '../sim/van'
 type Entry={name:string;file:string}
 type Tile=ReturnType<typeof terrain>
-type Batch={mesh:T.InstancedMesh;local:T.Matrix4}
+type Batch={mesh:T.InstancedMesh;local:T.Matrix4;level?:number}
 export class View{
  renderer=new T.WebGLRenderer({antialias:true})
  camera=new T.OrthographicCamera(-1,1,1,-1,1,900)
@@ -24,6 +25,7 @@ export class View{
  mat=new T.Matrix4()
  x=0;z=0
  hero='ambulance'
+ low=false;shake=0;reduced=false;safe=false
  siren=false
  rain=RAIN({x:0,z:0},100,950)
  direction=new T.Vector3()
@@ -37,7 +39,7 @@ export class View{
  blend=0
  climate(state:{rain:boolean;fog:boolean;mood:keyof typeof MOOD},min:number,v:Van){
  if(state.mood!==this.mood){this.previous=this.mood;this.mood=state.mood;this.blend=this.lastMin<0?min-20:min}
- this.lastMin=min;this.fog=state.fog;this.rain.visible=state.rain
+ this.lastMin=min;this.fog=state.fog;this.rain.visible=state.rain&&!this.reduced
  this.rain.position.set(v.x,-(U.uTime.value*12%26),v.z)
  const M=MOOD[this.mood],P=MOOD[this.previous],a=Math.min(1,Math.max(0,(min-this.blend)/20))
  this.sun.color.set(P.sun).lerp(this.target.set(M.sun),a)
@@ -72,8 +74,9 @@ export class View{
  this.scene.add(L,L.target,this.hemi,this.rain)
  this.scene.background=C(M.fog);U.uFogC.value.set(M.fog);U.uTint.value.fromArray(M.tint)
  }
- resize(){this.renderer.setSize(innerWidth,innerHeight);this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))}
+ resize(){this.renderer.shadowMap.enabled=!this.low;this.renderer.setSize(innerWidth,innerHeight);this.renderer.setPixelRatio(Math.min(devicePixelRatio,this.low?1:1.5))}
  async init(){
+ await MeshoptSimplifier.ready
  const kit:Entry[]=await fetch('./models/manifest.json').then(r=>r.json())
  this.files=Object.fromEntries(kit.map(m=>[m.name,m.file]))
  for(let i=2;i<=6;i++){
@@ -99,16 +102,36 @@ export class View{
  if(!(o instanceof T.Mesh)||['lower_sit','hat_mathal'].includes(o.name))return
  const mesh=new T.InstancedMesh(o.geometry,propMat,512)
  mesh.count=0;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false
- this.scene.add(mesh);list.push({mesh,local:o.matrixWorld.clone()})
+ this.scene.add(mesh)
+ const full:Batch={mesh,local:o.matrixWorld.clone()};list.push(full)
+ const geo=o.geometry as T.BufferGeometry
+ const attr=geo.getAttribute('position')
+ if(!name.startsWith('ambulance')&&attr.count>150&&MeshoptSimplifier.supported){
+ const points=new Float32Array(attr.count*3)
+ for(let i=0;i<attr.count;i++){points[i*3]=attr.getX(i);points[i*3+1]=attr.getY(i);points[i*3+2]=attr.getZ(i)}
+ const indices=geo.index?Uint32Array.from(geo.index.array):Uint32Array.from({length:attr.count},(_,i)=>i)
+ full.level=0
+ for(let j=1;j<=2;j++){
+ const [idx]=MeshoptSimplifier.simplify(indices,points,3,Math.max(36,3*Math.floor(indices.length*(j===1?.16:.052))),j===1?.045:.135,['Permissive','Prune'])
+ const g=new T.BufferGeometry()
+ for(const key of Object.keys(geo.attributes))g.setAttribute(key,geo.attributes[key])
+ g.setIndex(new T.BufferAttribute(idx.length?idx:indices,1))
+ const lod=new T.InstancedMesh(g,propMat,512)
+ lod.instanceMatrix.setUsage(T.DynamicDrawUsage);lod.castShadow=false;lod.receiveShadow=true;lod.count=0;lod.frustumCulled=false
+ this.scene.add(lod);list.push({mesh:lod,local:full.local,level:j})
+ }
+ }
  })
  }
  add=(name:string,x:number,y:number,z:number,ry=0,s=1,rx=0)=>{
  const a=x-this.x,b=z-this.z
- if(Math.abs(a-b)>this.size*innerWidth/innerHeight*.71+24||Math.abs(a+b)>this.size*1.24+40)return
+ const tall=name.startsWith('flat')||name.includes('tower')||name==='hospital_block'
+ if(Math.abs(a-b)>this.size*Math.max(1,innerWidth/innerHeight)*.71+14||a+b>this.size*1.24+(tall?74:16)||a+b< -this.size*1.24-16)return
+ const d2=a*a+b*b,level=d2<(this.low?400:1156)?0:d2<(this.low?1521:3364)?1:2
  const list=this.models.get(name)
  if(!list){void this.load(name);return}
  this.obj.position.set(x,y,z);this.obj.rotation.set(rx,ry,0,'YXZ');this.obj.scale.setScalar(s);this.obj.updateMatrix()
- for(const batch of list){const mesh=batch.mesh;if(mesh.count<512)mesh.setMatrixAt(mesh.count++,this.mat.multiplyMatrices(this.obj.matrix,batch.local))}
+ for(const batch of list){if(batch.level!==undefined&&level!==batch.level)continue;const mesh=batch.mesh;if(mesh.count<512)mesh.setMatrixAt(mesh.count++,this.mat.multiplyMatrices(this.obj.matrix,batch.local))}
  }
  rebuild(x:number,z:number){
  if(this.tile){
@@ -147,6 +170,7 @@ export class View{
  this.add(this.hero,x,v.y+.14,z,a)
  extras(this.add)
  for(const list of this.models.values())for(const b of list)if(b.mesh.visible=b.mesh.count>0){b.mesh.instanceMatrix.needsUpdate=true}
+ if(this.shake>0&&!this.reduced){cam.position.x+=Math.sin(this.shake*88)*this.shake;this.shake=Math.max(0,this.shake-dt)}
  this.renderer.render(this.scene,cam)
  }
 }

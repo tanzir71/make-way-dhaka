@@ -47,3 +47,11 @@ The transfer logic uses the reference roughness of 2 for corridor passengers. Th
 Shift setup now accepts driver, seed, season and hospital. Added visible event scenes, weather and changing light, rain, flood stalls, night lamps and vehicle and person variants. Rebuilt and drove in Chrome.
 
 Seasonal rainfall is seeded by time. Street event scenes use representative groups and simplified barriers. Menu and phone finishing, audio, offline, sharing and detail levels remain.
+  
+## 8 · Add adaptive audio, phone controls, offline play and sharing
+
+Added audio, adaptive detail levels, safe-area layouts, controller and key settings, display options, slow clock records, PNG cards, service worker, credits and author links. Rebuilt and drove in Chrome.
+
+Suno showed zero monthly credits and disabled creation. No purchase was made. The game instead synthesizes four original four-minute arrangements and its effects from local MIT-licensed audio source. Language selects bilingual or Bangla road signs. Full menu translation remains outside the handover as stated in open-gaps.md. The cache downloads the remaining assets in the background.
+
+Next is milestone 9, the first full verification, with the supplied bot, browser journeys, performance and fixes.

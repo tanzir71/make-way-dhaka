@@ -1,3 +1,6 @@
+import {Sound} from './audio/sound'
+import {share} from './ui/share'
+import {settingsPage,creditsPage,optionsDefault,styleSettings} from './ui/settings'
 import {defaults,setupPage,SEASONS} from './ui/setup'
 import {Events,weather} from './sim/weather'
 import {options,recheck,timeOf,type Route} from './jobs/routes'
@@ -31,6 +34,13 @@ async function boot(){
  const c=await fetchCity(),world=new Chunks(c),view=new View(world)
  await Promise.all([view.init(),document.fonts.load('700 18px "Anek Bangla"')])
  const v=spawn(c,c.hospitals[4]),prev={...v},saves=makeSaves(),sheet=$('#sheet')
+ const sound=new Sound(),prefs={...optionsDefault,...saves.settings()} as typeof optionsDefault
+ let remap='',lastScreen='title'
+ function apply(){
+ styleSettings(prefs);sound.enabled=prefs.sound;sound.music=prefs.music;sound.volume=prefs.volume/100
+ view.low=prefs.low;view.reduced=prefs.reduced;view.safe=prefs.safe;view.resize()
+ }
+ apply()
  const held=input.held
  let run:any,t:ReturnType<typeof makeTraffic>,street:Street,screen='',playing=false,persistent=saves.persistent
  const dispatch=new Worker(new URL('./jobs/dispatch.worker.ts',import.meta.url),{type:'module'})
@@ -40,7 +50,7 @@ async function boot(){
  let ui=0,saveIn=SAVE.everyS,cooldown=0,flash='',until=0
  function start(data?:any,seed=newSeed()){
  generation++;pending=false;ring='';selected=0
- run=data?.board?data:{...newShift({seed,season:setup.season,driver:setup.driver,at:c.hospitals[setup.park]}),park:setup.park,siren:false,arcs:[],logs:[],path:[]}
+ run=data?.board?data:{...newShift({seed,season:setup.season,driver:setup.driver,at:c.hospitals[setup.park]}),slow:prefs.slow,park:setup.park,siren:false,arcs:[],logs:[],path:[]}
  Object.assign(v,run.pose||spawn(c,run.at));Object.assign(prev,v)
  t=makeTraffic(c,run);if(data?.traffic)t.load(data.traffic);else t.settle(run.t)
  events.minute(t);street=new Street(world,t);view.ox=Infinity;view.x=v.x;view.z=v.z
@@ -52,14 +62,21 @@ async function boot(){
  function pop(text:string,duration=1.5){flash=text;until=street.age+duration;ui=0}
  function finish(reason:string){
  playing=false;run.over={place:reason}
- saves.addRun({...summary(run,Date.now()),park:run.park??4})
+ saves.addRun({...summary(run,Date.now()),park:run.park??4,slow:!!run.slow})
  saves.clearRun();show('over')
  }
  function show(name:string){
  screen=name;ui=0;held.clear();sheet.innerHTML='';$('#hud').hidden=!!name;sheet.className=name
+ if(name)sound.quiet()
+ if(name==='settings'){
+ sheet.innerHTML=settingsPage(prefs,remap)
+ const vol=$<HTMLInputElement>('#volume')
+ if(vol)vol.oninput=()=>{prefs.volume=Number(vol.value);apply();saves.saveSettings(prefs)}
+ }
+ if(name==='credits')sheet.innerHTML=creditsPage()
  if(name==='setup')sheet.innerHTML=setupPage(c,setup)
  if(name==='title'){playing=false;sheet.innerHTML=titleScreen(saves.loadRun(),persistent)}
- if(name==='pause'){save();sheet.innerHTML=box('Paused',title(clock(run.t)+' · '+run.marks+' marks')+button('back','Resume','mustard')+button('map','City map')+button('export','Export')+button('title','Save and quit'))}
+ if(name==='pause'){save();sheet.innerHTML=box('Paused',title(clock(run.t)+' · '+run.marks+' marks')+button('back','Resume','mustard')+button('map','City map')+button('settings','Settings')+button('share','Save PNG')+button('export','Export')+button('title','Save and quit'))}
  if(name==='history')sheet.innerHTML=history(saves.runs())
  if(name==='roads')roads()
  if(name==='triage')triage()
@@ -74,6 +91,17 @@ async function boot(){
  }
  function action(key:string):void{
  const [cmd,val]=key.split(':'),i=Number(val)
+ if(cmd==='settings'){lastScreen=screen;remap='';show('settings');return}
+ if(cmd==='credits'){show('credits');return}
+ if(cmd==='share'){void share(c,v,run);return}
+ if(screen==='settings'){
+ if(cmd==='done'||cmd==='pause'||cmd==='title'){show(lastScreen);return}
+ if(cmd==='opt'){const key=val as keyof typeof prefs;if(typeof prefs[key]==='boolean')Object.assign(prefs,{[key]:!prefs[key]})}
+ if(cmd==='remap')remap=remap?'':'list'
+ if(cmd==='key')remap=val
+ if(cmd==='reset')prefs.keys={}
+ apply();saves.saveSettings(prefs);show('settings');return
+ }
  if(cmd==='new'){setup=defaults();show('setup');return}
  if(cmd==='replay'){
  const past=saves.runs()[i];setup={...defaults(),seed:String(past.seed).slice(0,36),season:SEASONS.includes(past.season)?past.season:'winter',park:c.hospitals[past.park]?Number(past.park):4};return show('setup')
@@ -171,6 +199,7 @@ async function boot(){
  if(cmd==='siren')run.siren=!run.siren
  }
  document.addEventListener('click',e=>{
+ sound.wake()
  const el=e.target as Element,k=el.closest<HTMLElement>('[data-act]')?.dataset.act
  if(k)action(k)
  else if(el.closest('[data-name="Helm"],[data-name="Meters"]'))action('engine')
@@ -178,28 +207,41 @@ async function boot(){
  else if(el.closest('[data-name="Trip"]'))action('roads')
  else if(el.closest('[data-name="Chart window"]'))action('map')
  })
+ const keyCode=(physical:string)=>Object.keys(prefs.keys).find(k=>prefs.keys[k]===physical)||(prefs.keys[physical]?'':physical)
  addEventListener('keydown',e=>{
- held.add(e.code)
+ sound.wake()
+ if(screen==='settings'&&remap&&remap!=='list'){
+ e.preventDefault()
+ if(e.code!=='Escape'){
+ const other=keyCode(e.code);if(other&&other!==remap)prefs.keys[other]=prefs.keys[remap]||remap
+ prefs.keys[remap]=e.code;saves.saveSettings(prefs)
+ }
+ remap='list';show('settings');return
+ }
+ const code=keyCode(e.code)
+ if((e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)&&code!=='Escape')return
+ if(code==='Space'&&!screen)e.preventDefault()
+ held.add(code)
  if(e.repeat)return
- if(e.code==='Escape')action(!playing?'title':'pause')
- if(e.code==='Enter'&&document.activeElement?.tagName!=='BUTTON')sheet.querySelector<HTMLButtonElement>('.p-mustard')?.click()
- if(playing&&e.code==='Tab'){e.preventDefault();action('board')}
- if(screen==='board'&&e.code==='KeyX')action('pass')
- if(screen==='board'&&/^Digit[1-4]$/.test(e.code))action('select:'+(Number(e.key)-1))
- if(!screen&&e.code==='KeyB')action('bottle')
- if(!screen&&e.code==='KeyQ')action('engine')
- if(!screen&&e.code==='KeyG')action('garage')
- if(!screen&&e.code==='KeyC')action('stall')
- if(!screen&&e.code==='KeyO')action('oxygen')
- if(!screen&&e.code==='KeyR')action('roads')
- if(!screen&&e.code==='KeyF')action('stay')
- if(!screen&&e.code==='KeyU')action('ramp')
- if(screen==='roads'&&e.code==='KeyD')action('doors')
- if(screen==='roads'&&/^Digit[1-3]$/.test(e.code))action('route:'+(Number(e.key)-1))
- if(e.code==='KeyM'&&playing)action('map')
- if(!screen&&e.code==='KeyH')action('siren')
+ if(code==='Escape')action(!playing?'title':'pause')
+ if(code==='Enter'&&document.activeElement?.tagName!=='BUTTON')sheet.querySelector<HTMLButtonElement>('.p-mustard')?.click()
+ if(playing&&code==='Tab'){e.preventDefault();action('board')}
+ if(screen==='board'&&code==='KeyX')action('pass')
+ if(screen==='board'&&/^Digit[1-4]$/.test(code))action('select:'+(Number(e.key)-1))
+ if(!screen&&code==='KeyB')action('bottle')
+ if(!screen&&code==='KeyQ')action('engine')
+ if(!screen&&code==='KeyG')action('garage')
+ if(!screen&&code==='KeyC')action('stall')
+ if(!screen&&code==='KeyO')action('oxygen')
+ if(!screen&&code==='KeyR')action('roads')
+ if(!screen&&code==='KeyF')action('stay')
+ if(!screen&&code==='KeyU')action('ramp')
+ if(screen==='roads'&&code==='KeyD')action('doors')
+ if(screen==='roads'&&/^Digit[1-3]$/.test(code))action('route:'+(Number(e.key)-1))
+ if(code==='KeyM'&&playing)action('map')
+ if(!screen&&code==='KeyH')action('siren')
  })
- addEventListener('keyup',e=>held.delete(e.code))
+ addEventListener('keyup',e=>held.delete(keyCode(e.code)))
  addEventListener('blur',()=>held.clear())
  addEventListener('pagehide',save)
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing){save();show('pause')}})
@@ -330,7 +372,7 @@ async function boot(){
  pending=false
  if(!playing||data.n!==run.n)return
  const changes=act.tick(run,c,t,null,()=>data.call)
- for(const ev of changes)if(ev.type==='ring'&&'call'in ev){ring=ev.call!.id;ringEnd=street.age+9}
+ for(const ev of changes)if(ev.type==='ring'&&'call'in ev){sound.ring();ring=ev.call!.id;ringEnd=street.age+9}
  if(screen==='board')board()
  save()
  }
@@ -357,7 +399,7 @@ async function boot(){
  if(tyre&&hash(v.edge,Math.round(v.at),run.n)<tyre)act.puncture(run,tyre>.3)
  if(cooldown>0)return
  cooldown=FLOW.graceS
- act.jolt(run,b)
+ act.jolt(run,b);if(prefs.shake&&b==='crash')view.shake=.32
  pop(b==='crash'?'Crash · '+run.marks+' marks left':b)
  }
  function near(gap:number){const pts=act.near(run,1-gap);pop('+'+pts+' Close pass')}
@@ -365,7 +407,7 @@ async function boot(){
  const pressed=(a:string,b:string)=>Number(held.has(a)||held.has(b))
  function tick(){
  const dt=DRIVE.stepS
- run.t+=dt*CLOCK.minPerS;cooldown-=dt;saveIn-=dt
+ run.t+=dt*CLOCK.minPerS*(run.slow?2/3:1);cooldown-=dt;saveIn-=dt
  if(run.t>=t.S.t+1){t.step();events.minute(t);minute();if(screen==='map')show('map')}
  if(saveIn<=0)save()
  const fuel=run.needs.fuel
@@ -420,13 +462,15 @@ async function boot(){
  }
  for(let i=0;i<2;i++){
  const s=i?1:-1
- U.uLamp.value[i].set(v.x+s*Math.cos(v.angle),v.z-s*Math.sin(v.angle),run.siren?8:0,Math.floor(street.age*2)%2===i?.8:.05)
+ U.uLamp.value[i].set(v.x+s*Math.cos(v.angle),v.z-s*Math.sin(v.angle),run.siren&&!prefs.reduced?8:0,Math.floor(street.age*2)%2===i?.8:.05)
  U.uLampC.value[i].set(i?'#396eef':'#ed3e26')
  }
  }
  function update(){
  const people:Patient[]=run.aboard,p=people[0],q:Call=run.board.find((x:Call)=>x.id===ring),loading=run.loading
  hud(c,v,clock(run.t),run.score,+run.streak.toFixed(1),[run.needs.fuel,run.needs.water,run.needs.food,run.needs.tyre],run.engineOff?'Engine off':(run.siren?'Siren · ':'')+run.marks+' · Tk '+run.money,[['Tab','Calls'],['H','Siren'],['M','Map'],...(p?[['O','Air']]:[]),...(run.dest?[['R','Roads']]:[]),['Esc','Pause']],run.arcs,run.board.map((b:Call)=>[b.triage,Math.max(0,Math.ceil(b.hold-run.t+b.t))]))
+ sound.update(p?.triage==='red'?2:t.q[v.edge*2]>.9?1:view.night>.45?3:0,run.siren,view.rain.visible,gate>0,t.q[v.edge*2]>.75)
+ $('#air').hidden=!p;$('#air').textContent='Air '+run.oxygen
  const dist=distance()
  $('#trip').innerHTML=run.dest?trip({min:Math.max(0,Math.round((run.eta||0))),title:run.dest.name,line:run.escort&&run.escort.until>run.t?'Green corridor · '+Math.ceil(run.escort.until-run.t)+' min':loading?'Loading · '+Math.ceil(loading.left)+' s':(run.taken?'Pickup · ':'')+Math.round(dist*2)+' m away',ahead:trafficBar(t,run.arcs,phone()?12:20),vital:p?[vitalAt(p,run.t),minutesLeft(p,run.t)]:null}):''
  const sug=run.suggestion,stop=serviceCard(world,v,run)
@@ -435,10 +479,30 @@ async function boot(){
  let ready=false;bind();start();ready=true;show('title')
  addEventListener('pointerdown',e=>{if((e.target as Element).closest('[data-act="hold"]'))held.add('KeyE')})
  for(const event of ['pointerup','pointercancel'])addEventListener(event,()=>held.delete('KeyE'))
- $('#touch').insertAdjacentHTML('beforeend','<div class="tapbar row g4">'+button('siren','Siren')+button('pause','Ⅱ')+'</div>')
+ $('#touch').insertAdjacentHTML('beforeend','<div class="tapbar row g4">'+'<button id="air" class="btn p-ink" data-act="oxygen">Air</button>'+button('siren','Siren')+button('pause','Ⅱ')+'</div>')
+ addEventListener('touchstart',e=>{if(!screen&&e.touches.length===2&&[...e.touches].every(t=>(t.target as Element).tagName==='CANVAS'))show('pause')},{passive:true})
  const timer=new Timer();timer.connect(document)
  let remaining=0
+ let gamepadKeys=0
+ function controller(){
+ const pad=navigator.getGamepads?.()[0];if(!pad)return
+ const actions=['hold','stay','roads','board','','engine','','','map','pause','siren','','bottle','stall']
+ let mask=0
+ for(let i=0;i<actions.length;i++)if(pad.buttons[i]?.pressed){
+ mask|=1<<i
+ if(!(gamepadKeys&(1<<i))){
+ if(screen&&i===0)sheet.querySelector<HTMLButtonElement>('.p-mustard,button')?.click()
+ else if(screen&&i===1)action('back')
+ else if(screen&&(i===12||i===13)){const buttons=Array.from(sheet.querySelectorAll('button'));const idx=buttons.indexOf(document.activeElement as HTMLButtonElement);buttons[(idx+(i===12?-1:1)+buttons.length)%buttons.length]?.focus()}
+ else if(i===5)action('oxygen')
+ else if(actions[i])action(actions[i])
+ }
+ }
+ if(mask&1)held.add('KeyE');else if(gamepadKeys&1)held.delete('KeyE')
+ gamepadKeys=mask;input.x=Math.abs(pad.axes[0])>.1?pad.axes[0]:0;input.y=(pad.buttons[7]?.value||0)-(pad.buttons[6]?.value||0)
+ }
  function frame(){
+ controller()
  timer.update()
  const dt=Math.min(.1,timer.getDelta())
  remaining+=dt
@@ -453,5 +517,6 @@ async function boot(){
  requestAnimationFrame(frame)
  }
  frame()
+ if('serviceWorker'in navigator&&import.meta.env.PROD)navigator.serviceWorker.register('./sw.js').catch(()=>{persistent=false})
 }
 boot().catch(e=>{console.error(e);$('#sheet').innerHTML='<div class="boot t-title">Could not load Dhaka. Enable WebGL 2 and reload the page.</div>'})
