@@ -1,0 +1,13 @@
+# Make Way Dhaka
+
+## 1 · Drive through Dhaka
+
+Built the browser game, map loader, street worker, streamed models, six lighting palettes, driving, touch stick and keyboard, HUD and minimap. The van starts at Pangu. Pages serves docs from main at https://tanzir71.github.io/make-way-dhaka/.
+
+Decisions and changes
+
+- Created tanzir71/make-way-dhaka to match the tanziro.com account. About me belongs to the README and credits.
+- The pinned reference drawing helpers and pixel kit remain JavaScript modules called by strict TypeScript. Full deck widths match the map. The initial deck fades as a whole when underneath. Sky stays hazy for now.
+- The first pass uses automatic ramp entry, a square area around the van for ground and per-edge chunks for lots. Detail passes and performance checks are due in milestones 8 and 9.
+
+Next up are traffic, hazards, the map and saves.

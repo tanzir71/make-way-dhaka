@@ -1,0 +1,21 @@
+@import './pixel.css';
+body.screen{width:100vw;height:100dvh;overscroll-behavior:none;user-select:none}
+body>canvas,#hud,#sheet{position:absolute;inset:0}
+#hud,#sheet:empty{pointer-events:none}
+a{color:inherit}.mark{z-index:100}
+.boot{position:absolute;inset:0;justify-content:center;align-items:center;background:var(--ink)}
+[data-name="Chart window"] svg{transform-origin:center}
+[data-name="Place sign"]{max-width:35%;overflow:hidden}
+[data-name="Place sign"] .row{flex-wrap:wrap}
+#stick,#go{position:absolute;bottom:28px;touch-action:none;pointer-events:auto;justify-content:center;align-items:center;display:flex}
+#stick{left:24px;width:112px;height:112px;opacity:.9}
+#thumb{width:44px;height:44px}
+#go{right:24px;width:72px;height:72px}
+@media(max-width:900px),(max-height:530px),(pointer:coarse){
+[data-name="Chart window"]{top:60px!important;right:14px!important;width:86px!important;height:86px!important}
+[data-name="Chart window"]>div{transform-origin:top left;transform:scale(.5)}
+.mark{right:14px;bottom:6px}
+[data-name="Place sign"]{max-width:36%;overflow:hidden;max-height:82px;top:10px!important;left:14px!important}
+[data-name="Place sign"] .t-title{display:none}
+[data-name="Score"]{top:10px!important;right:14px!important}
+}

@@ -1,0 +1,23 @@
+@font-face { font-family: 'Jersey 10'; src: url(fonts/jersey10.woff2) format('woff2'); }
+@font-face { font-family: 'Jersey 15'; src: url(fonts/jersey15.woff2) format('woff2'); }
+@font-face { font-family: 'Anek Bangla'; font-weight: 700; src: url(fonts/anek-bangla-700.woff2) format('woff2'); }
+:root { --ink:#0E2A2E; --raise:#1B464A; --paper:#F1EDDD; --shade:#CFC7A6; --muted:#A3BDB5; --muted-paper:#4F6966; --teal:#1E7A78; --red:#E2502F; --mustard:#F0B32E; --mint:#86C5AE; --sky:#58B0D0; }
+* { box-sizing: border-box; margin: 0; }
+/* Only these sizes. Each one lands on whole pixels: Jersey 10 is 18.667 px per em pixel, Jersey 15 is 27. */
+.t-hero { font: 74.667px/60px 'Jersey 10'; } .t-big { font: 56px/44px 'Jersey 10'; } .t-head { font: 37.333px/32px 'Jersey 10'; }
+.t-title { font: 27px/24px 'Jersey 15'; } .t-body { font: 18.667px/20px 'Jersey 10'; letter-spacing: .5px; }
+.screen { position: relative; width: 1440px; height: 810px; overflow: hidden; background: var(--ink); color: var(--paper); -webkit-font-smoothing: none; }
+.screen.kit { height: auto; }
+.screen.phone { width: 844px; height: 390px; }
+.abs { position: absolute; } .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.px { image-rendering: pixelated; display: block; }
+.row { display: flex; align-items: center; } .col { display: flex; flex-direction: column; }
+.sp { justify-content: space-between; } .g4 { gap: 4px; } .g6 { gap: 6px; } .g8 { gap: 8px; } .g12 { gap: 12px; } .g16 { gap: 16px; } .g20 { gap: 20px; } .g24 { gap: 24px; } .g32 { gap: 32px; }
+.ic, .bn { display: block; flex: none; } .mut { color: var(--muted); } .mutp { color: var(--muted-paper); } .must { color: var(--mustard); } .red { color: var(--red); } .teal { color: var(--teal); } .inkc { color: var(--ink); } .pap { color: var(--paper); }
+.bar { display: inline-flex; } .bar i { display: block; }
+[class*="p-paper"], [class*="p-mustard"], [class*="p-mint"], [class*="p-pick"], [class*="p-line"] { color: var(--ink); } [class*="p-ink"], [class*="p-red"], [class*="p-teal"], [class*="p-slot"] { color: var(--paper); }
+.btn { background: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 0 6px 4px; height: 38px; font: 27px/20px 'Jersey 15'; white-space: nowrap; }
+.key { display: inline-flex; align-items: center; gap: 8px; } .cap { min-width: 24px; height: 24px; background: var(--paper); color: var(--ink); box-shadow: inset 0 -2px 0 var(--shade); display: inline-flex; justify-content: center; padding: 1px 6px 0; font: 18.667px/20px 'Jersey 10'; }
+.mark { position: absolute; right: 24px; bottom: 12px; font: 18.667px/20px 'Jersey 10'; letter-spacing: .5px; color: var(--paper); opacity: .8; text-decoration: none; text-shadow: 2px 0 0 rgba(14,42,46,.45), -2px 0 0 rgba(14,42,46,.45), 0 2px 0 rgba(14,42,46,.45), 0 -2px 0 rgba(14,42,46,.45); }
+.phone .mark { right: 14px; bottom: 6px; }
+@media (prefers-reduced-motion: no-preference) { .blink { animation: blink 1s steps(2, jump-none) infinite; } @keyframes blink { 50% { opacity: .35; } } }
