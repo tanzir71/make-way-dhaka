@@ -23,3 +23,9 @@ The first traffic pass pools vehicles by road, with simple junction exits and la
 Ported mission generation and shift rules, the dispatch worker, board with ifFirst estimates, new call prompt, pickups, delivery, oxygen, queues, payment and handovers. A patient allows contraflow and stronger siren response. Build and drive check passed.
 
 Home, stairs and ride back are enabled. Hospital races became directions. The call clock is stepped in whole minutes. The hospital marker uses the road stop rather than the model centre. The first pass uses a slow wrong-side penalty when empty. Next are road options, alerts and trains.
+  
+## 4 · Choose roads and respond to traffic changes
+
+Ported routes, time estimates and recheck, road cards, forecast, player-approved reroutes, incidents, chevrons, train crossings and a ramp toggle. Chrome opened and drove without console errors.
+
+The chart shows the chosen or hovered route. The short-term forecast uses the city demand curve. Rail vehicles follow the tangent at the crossing. Next are needs, roadside stops and garage purchases.

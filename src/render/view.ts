@@ -42,6 +42,13 @@ export class View{
  async init(){
  const kit:Entry[]=await fetch('./models/manifest.json').then(r=>r.json())
  this.files=Object.fromEntries(kit.map(m=>[m.name,m.file]))
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute([-1.4,0,-1,0,0,.9,0,0,.1,-1.4,0,-1,0,0,.1,-1.4,0,-1.8,1.4,0,-1,0,0,.9,0,0,.1,1.4,0,-1,0,0,.1,1.4,0,-1.8],3))
+ for(const [i,color] of ['#86C5AE','#F0B32E','#E2502F','#9C2F18'].entries()){
+ const mesh=new T.InstancedMesh(g,new T.MeshBasicMaterial({color,side:T.DoubleSide}),512)
+ mesh.frustumCulled=false;mesh.count=0;this.scene.add(mesh)
+ this.models.set('guide'+i,[{mesh,local:new T.Matrix4()}])
+ }
  await this.load(this.hero)
  }
  async load(name:string){
