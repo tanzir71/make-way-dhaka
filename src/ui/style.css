@@ -34,7 +34,7 @@ a{color:inherit}.mark{z-index:100}
 .atlas{display:flex;background:var(--ink);position:absolute;inset:0;align-items:center;justify-content:center}
 .side{max-height:100%;overflow:auto;padding:20px 22px 48px;width:min(460px,55vw)}
 .geo{position:relative;min-width:0}
-.geo canvas{display:block;height:min(92dvh,72vw);image-rendering:pixelated;cursor:pointer}
+ .callback{padding:6px;cursor:pointer;text-align:left;flex:none;width:100%}.callback .col:first-of-type{flex:1}.board .side{width:min(550px,65vw)}.board canvas{width:min(50vw,90vh);height:auto!important}.geo canvas{display:block;height:min(92dvh,72vw);image-rendering:pixelated;cursor:pointer}
 .geo span{position:absolute;left:6px;bottom:6px;background:var(--ink)}
 #prompt{position:absolute;bottom:18%;left:50%;transform:translateX(-50%)}
 [data-name="Chart window"],[data-name="Trip"],[data-name="Place sign"],#prompt,.tapbar{pointer-events:auto;cursor:pointer}

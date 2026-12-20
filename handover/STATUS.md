@@ -17,3 +17,9 @@ Next up are traffic, hazards, the map and saves.
 Added the seeded city and street traffic, roadside hazards, crossings, siren, close passes, city chart, temporary races, three-crash ending, title, pause, past shifts, autosave and file transfer. Chrome opened and drove without console errors. Race predictions and elapsed times are kept in the current save.
 
 The first traffic pass pools vehicles by road, with simple junction exits and lane movement. It still needs the final calibration. The map uses a hospital list alongside the H markers so nearby hospitals can be selected precisely. Next comes the dispatch board and patients.
+  
+## 3 · Answer calls and take patients to hospital
+
+Ported mission generation and shift rules, the dispatch worker, board with ifFirst estimates, new call prompt, pickups, delivery, oxygen, queues, payment and handovers. A patient allows contraflow and stronger siren response. Build and drive check passed.
+
+Home, stairs and ride back are enabled. Hospital races became directions. The call clock is stepped in whole minutes. The hospital marker uses the road stop rather than the model centre. The first pass uses a slow wrong-side penalty when empty. Next are road options, alerts and trains.

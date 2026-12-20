@@ -1,3 +1,9 @@
+import {act,newShift,rightOfWay,minutesLeft,vitalAt,dwellOf,summary,siren,vanOf} from './jobs/shift'
+import {bedFree,doorsFor,doorQueue,ifFirst,type Call,type Patient} from './jobs/calls'
+import {textOf} from './ui/text.en'
+import {trip,face,tri,panel,vital} from './ui/parts.js'
+import {STOP,ROAD} from './tuning'
+import {chart} from './ui/map'
 import {Timer} from 'three'
 import {CLOCK,DRIVE,FLOW,SAVE} from './tuning'
 import {fetchCity,roadName,type Place} from './jobs/city'
@@ -19,13 +25,16 @@ async function boot(){
  const v=spawn(c,c.hospitals[4]),prev={...v},saves=makeSaves(),sheet=$('#sheet')
  const held=input.held
  let run:any,t:ReturnType<typeof makeTraffic>,street:Street,screen='',playing=false,persistent=saves.persistent
+ const dispatch=new Worker(new URL('./jobs/dispatch.worker.ts',import.meta.url),{type:'module'})
+ let generation=0,pending=false,selected=0,ring='',ringEnd=0
  let ui=0,saveIn=SAVE.everyS,cooldown=0,flash='',until=0
  function start(data?:any,seed=newSeed()){
- run=data||{seed,season:'winter',t:CLOCK.startMin,marks:3,score:0,streak:1,km:0,siren:false,arcs:[],logs:[]}
+ generation++;pending=false;ring='';selected=0
+ run=data?.board?data:{...newShift({seed,season:'winter',at:c.hospitals[4]}),siren:false,arcs:[],logs:[],path:[]}
  Object.assign(v,run.pose||spawn(c,c.hospitals[4]));Object.assign(prev,v)
- t=makeTraffic(c,run);if(data)t.load(data.traffic);else t.settle(run.t)
+ t=makeTraffic(c,run);if(data?.traffic)t.load(data.traffic);else t.settle(run.t)
  street=new Street(world,t);view.ox=Infinity;view.x=v.x;view.z=v.z
- playing=true;show('');if(ready)save()
+ playing=true;show('');if(run.receipt)show('receipt');if(run.doctor)show('doctor');if(ready)save()
  }
  function save(){
  if(playing&&!run.over){persistent=saves.saveRun({...run,pose:v,traffic:t.save()})&&saves.persistent;saveIn=SAVE.everyS}
@@ -33,7 +42,7 @@ async function boot(){
  function pop(text:string,duration=1.5){flash=text;until=street.age+duration;ui=0}
  function finish(reason:string){
  playing=false;run.over={place:reason}
- saves.addRun({id:run.seed+':'+Date.now(),when:Date.now(),seed:run.seed,score:run.score,km:Math.round(run.km),season:run.season})
+ saves.addRun(summary(run,Date.now()))
  saves.clearRun();show('over')
  }
  function show(name:string){
@@ -41,17 +50,21 @@ async function boot(){
  if(name==='title'){playing=false;sheet.innerHTML=titleScreen(saves.loadRun(),persistent)}
  if(name==='pause'){save();sheet.innerHTML=box('Paused',title(clock(run.t)+' · '+run.marks+' marks')+button('back','Resume','mustard')+button('map','City map')+button('export','Export')+button('title','Save and quit'))}
  if(name==='history')sheet.innerHTML=history(saves.runs())
+ if(name==='board')board()
+ if(name==='doors')doors()
+ if(name==='receipt')receipt()
+ if(name==='doctor')sheet.innerHTML=box("A doctor takes over",body(run.doctor+' is with the doctor now.')+title(run.marks+' marks left')+button('continue','Continue','mustard'))
  if(name==='map')mapPage(c,t,v,playing,run.arcs)
  if(name==='over')sheet.innerHTML=ended(run.score,run.over.place,run.seed)
  }
- function action(key:string){
+ function action(key:string):void{
  const [cmd,val]=key.split(':'),i=Number(val)
  if(cmd==='new'||cmd==='replay')return start(null,cmd==='replay'?String(saves.runs()[i].seed):newSeed())
  if(cmd==='resume')return start(saves.loadRun())
  if(cmd==='title'||cmd==='history')return show(cmd)
- if(cmd==='back')return show(playing?'':'title')
+ if(cmd==='back')return show(playing?(run.receipt?'receipt':run.doctor?'doctor':''):'title')
  if(cmd==='map')return show(screen==='map'?(playing?'':'title'):'map')
- if(cmd==='pause'&&playing)return show(screen?'':'pause')
+ if(cmd==='pause'&&playing)return screen?action('back'):show('pause')
  if(cmd==='export'){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([saves.exportAll()],{type:'text/plain'}));a.download='make-way-dhaka.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return
  }
@@ -59,10 +72,25 @@ async function boot(){
  const f=$<HTMLInputElement>('#importFile');f.onchange=async()=>{const file=f.files?.[0];if(!file)return
  const result=saves.importAll(await file.text());show('history');$('#importNote').textContent=result.ok?result.added+' shifts added':'Could not read this save'};f.click();return
  }
+ if(cmd==='board')return show(screen==='board'?'':'board')
+ if(cmd==='continue'){if(run.over)return finish(run.over.place);run.receipt=null;run.doctor=null;nextDoor();save();return}
+ if(cmd==='select'){selected=i;board();return}
+ if(cmd==='pass'||cmd==='take'){
+ const call:Call=run.board[selected];if(!call)return
+ ring=''
+ if(cmd==='pass'){act.passOn(run,call.id);if(!run.taken&&!run.aboard.length)clearPlan();board();save();return}
+ if(run.aboard.length||run.loading)return
+ act.take(run,call.id);plan({...call.pick,name:call.area});show('');save();return
+ }
+ if(cmd==='wait'){ring='';return}
+ if(cmd==='answer'){selected=Math.max(0,run.board.findIndex((q:Call)=>q.id===ring));show('board');return}
+ if(cmd==='doors'&&run.aboard.length)return show('doors')
+ if(cmd==='oxygen'){pop(act.oxygen(run)?'Oxygen on':'Oxygen unavailable');return}
+ if(cmd==='door'){plan(c.hospitals[i]);show('');save();return}
  if(cmd==='race'){
- if(!playing)start()
- const dest=c.hospitals[i],route=c.way(v,dest,d=>t.seconds(d));if(!route)return
- run.dest=dest;run.arcs=route.arcs;run.sent=run.t;run.expected=Math.max(1,Math.ceil(route.s*CLOCK.minPerS));show('');save()
+ if(!playing){start()}
+ if(run.aboard.length||run.taken)return show('')
+ plan(c.hospitals[i]);show('');save()
  }
  if(!playing)return
  if(cmd==='siren')run.siren=!run.siren
@@ -70,6 +98,8 @@ async function boot(){
  document.addEventListener('click',e=>{
  const el=e.target as Element,k=el.closest<HTMLElement>('[data-act]')?.dataset.act
  if(k)action(k)
+ else if(el.closest('[data-name="Place sign"]'))action('board')
+ else if(el.closest('[data-name="Trip"]'))action('doors')
  else if(el.closest('[data-name="Chart window"]'))action('map')
  })
  addEventListener('keydown',e=>{
@@ -77,6 +107,11 @@ async function boot(){
  if(e.repeat)return
  if(e.code==='Escape')action(!playing?'title':'pause')
  if(e.code==='Enter'&&document.activeElement?.tagName!=='BUTTON')sheet.querySelector<HTMLButtonElement>('.p-mustard')?.click()
+ if(playing&&e.code==='Tab'){e.preventDefault();action('board')}
+ if(screen==='board'&&e.code==='KeyX')action('pass')
+ if(screen==='board'&&/^Digit[1-4]$/.test(e.code))action('select:'+(Number(e.key)-1))
+ if(!screen&&e.code==='KeyO')action('oxygen')
+ if(!screen&&e.code==='KeyR')action('doors')
  if(e.code==='KeyM'&&playing)action('map')
  if(!screen&&e.code==='KeyH')action('siren')
  })
@@ -84,37 +119,128 @@ async function boot(){
  addEventListener('blur',()=>held.clear())
  addEventListener('pagehide',save)
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing){save();show('pause')}})
+ function clearPlan(){run.dest=null;run.arcs=[];run.eta=0}
+ function plan(dest:any){
+ const route=c.way(v,dest,d=>t.seconds(d,{aboard:rightOfWay(run),siren:siren(run)}))
+ if(!route)return
+ run.dest=dest;run.arcs=route.arcs;run.sent=run.t;run.eta=run.expected=route.s*CLOCK.minPerS
+ }
+ function distance(){
+ if(!run.dest||v.level)return Infinity
+ const q=c.point(run.dest.edge,run.dest.at)
+ return Math.hypot(v.x-q.x,v.z-q.z)
+ }
+ function logTrip(){run.logs.push({now:run.expected,actual:run.t-run.sent});if(run.logs.length>50)run.logs.shift()}
+ function board(){
+ const calls:Call[]=run.board;selected=Math.max(0,Math.min(selected,calls.length-1))
+ const pick=calls[selected],spare=pick?ifFirst(c,t,calls,pick.id,v,run.t,run.seed):{}
+ const rows=calls.map((q,i)=>{
+ const txt=textOf(q,c),mins=Math.ceil(q.hold+q.t-run.t),left=spare[q.id]
+ return '<button class="callback row g12 p-'+(i===selected?'pick':'line')+'" data-act="select:'+i+'">'+title(i+1)+tri(q.triage,56)+face(q.people[0].sex==='f'?'woman_sari':'man_shirt','slot')+'<span class="col">'+title(txt.title)+body(txt.who+' · '+q.area)+body(left<0?'Too late after this one':left+' min to spare'+(i===selected?'':' after'),left<0?'red':'teal')+'</span><span class="col">'+title(Math.max(0,mins)+' min')+body(q.goMin+' there')+'</span></button>'
+ }).join('')
+ const txt=pick?textOf(pick,c):null
+ sheet.innerHTML='<div class="atlas"><div class="geo"><canvas width="420" height="396"></canvas><span class="t-body">© OpenStreetMap</span></div><div class="side col g8"><div class="row sp"><h2 class="t-big">Calls</h2>'+title(clock(run.t),'must')+button('back','Back')+'</div>'+rows+(txt?body([txt.where,txt.line,txt.note,...txt.twists].join(' · '),'mut')+'<div class="row g8">'+(run.aboard.length?button('doors','Hospital doors','mustard'):button('take','Go to '+(pick.people[0].name||pick.area),'mustard'))+button('pass','Pass on')+'</div>':title('No calls waiting'))+'</div></div>'
+ const canvas=$<HTMLCanvasElement>('.geo canvas'),g=canvas.getContext('2d')!
+ const scale=Math.max(4,...calls.map(q=>Math.max(Math.abs(q.pick.x-v.x),Math.abs(q.pick.z-v.z))/180))
+ chart(canvas,c,v,scale);g.fillStyle='white';g.fillRect(206,194,8,8)
+ calls.forEach((q,i)=>{const x=(q.pick.x-v.x)/scale+210,z=(q.pick.z-v.z)/scale+198;g.fillStyle=i===selected?'#F0B32E':'#F1EDDD';g.fillRect(x-8,z-8,16,16);g.fillStyle='#0E2A2E';g.font='18.667px "Jersey 10"';g.fillText(String(i+1),x,z+5)})
+ }
+ function doors(){
+ const p:Patient=run.aboard[0]
+ if(!p||p.home)return show('')
+ const links=p.to||doorsFor(c,p.care)
+ sheet.innerHTML=box('Hospital doors',title(p.name)+vital(vitalAt(p,run.t),minutesLeft(p,run.t))+links.map(d=>{
+ const i=c.hospitals.findIndex(h=>h.id===d.id),h=c.hospitals[i]
+ const open=p.escort||p.cond==='blood'||bedFree(c,h,run.t,run.seed)
+ return '<div class="col g4">'+button('door:'+i,h.name,open?'teal':'ink')+body(d.fit+' · '+(open?doorQueue(h,run.t,run.seed)+' min queue':'No bed until '+clock((Math.floor(run.t/120)+1)*120)))+'</div>'
+ }).join('')+button('back','Back'))
+ }
+ function nextDoor(){
+ clearPlan();const p:Patient=run.aboard[0];show('');if(!p)return
+ if(p.home){plan({...p.home,name:p.home.area});return}
+ const choices=p.to||doorsFor(c,p.care)
+ const door=choices.find(d=>bedFree(c,c.hospitals.find(h=>h.id===d.id)!,run.t,run.seed))||choices[0]
+ plan(c.hospitals.find(h=>h.id===door.id));show('doors')
+ }
+ function receipt(){
+ const r=run.receipt,wait=Math.ceil(run.queueEnd-run.t)
+ sheet.innerHTML=box(r.name||'Delivery',title(r.state+' · '+r.minutes+' min')+body(r.fit+' door · '+(r.smooth?'Smooth ride':'Handed over'))+title('+'+r.points+' points · Tk '+r.pay,'teal')+body('Balance Tk '+run.money)+(wait>0?title('In line · '+wait+' min'):button('continue','Continue','mustard')))
+ }
+ function service(dt:number){
+ const d=distance()
+ if(run.loading){
+ run.loading.left-=dt
+ if(run.loading.left<=0){act.load(run,run.taken);run.loading=null;nextDoor();save()}
+ return
+ }
+ if(d>24||Math.abs(v.speed)>STOP.stopMps)return
+ const call:Call=run.board.find((q:Call)=>q.id===run.taken),p:Patient=run.aboard[0]
+ if(call&&d<STOP.pickupM&&held.has('KeyE')){run.loading={left:dwellOf(run,call)/CLOCK.minPerS};logTrip();save()}
+ else if(!call&&d<STOP.bayM){
+ if(!p){clearPlan();return}
+ const h:Place=run.dest
+ if(!p.home&&!p.escort&&p.cond!=='blood'&&!bedFree(c,h,run.t,run.seed)){show('doors');return}
+ logTrip()
+ run.receipt=act.deliver(run,p.id,p.home||p.escort||p.cond==='blood'||h.care.includes(p.care)?'right':'general')
+ run.queueEnd=run.t+(p.home?1:doorQueue(h,run.t,run.seed));clearPlan();show('receipt');save()
+ }
+ }
+ dispatch.onmessage=({data})=>{
+ if(data.generation!==generation)return
+ pending=false
+ if(!playing||data.n!==run.n)return
+ const changes=act.tick(run,c,t,null,()=>data.call)
+ for(const ev of changes)if(ev.type==='ring'&&'call'in ev){ring=ev.call!.id;ringEnd=street.age+9}
+ if(screen==='board')board()
+ save()
+ }
+ function minute(){
+ run.path.push([Math.round(v.x),Math.round(v.z)]);if(run.path.length>3000)run.path.shift()
+ if(run.dest)run.eta=(c.way(v,run.dest,d=>t.seconds(d,{aboard:rightOfWay(run)}))?.s||0)*CLOCK.minPerS
+ const due=run.nextCallAt
+ run.nextCallAt=Infinity
+ const changes=act.tick(run,c,t);run.nextCallAt=due
+ for(const ev of changes)if(ev.type==='handover'&&'person'in ev){
+ const who=ev.person!;act.handover(run,who.id,roadName(c,v.edge));run.doctor=who.name;clearPlan();show('doctor');save();break
+ }
+ if(!pending&&run.t>=due&&!run.over){
+ pending=true
+ dispatch.postMessage({generation,base:new URL('./world/',document.baseURI).href,run:{...run,traffic:undefined,path:undefined},traffic:t.save()})
+ }
+ if(screen==='board')board()
+ if(screen==='receipt')receipt()
+ if(screen==='doors')doors()
+ }
  function bump(b:Bump,tyre=0){
  if(cooldown>0)return
  cooldown=FLOW.graceS
- if(b==='crash'){run.streak=1;if(!--run.marks)return finish('Three crashes')}
+ act.jolt(run,b)
  pop(b==='crash'?'Crash · '+run.marks+' marks left':b)
  }
- function near(gap:number){const pts=Math.round((40-30*gap)*run.streak);run.score+=pts;run.streak=Math.min(3,run.streak+.005);pop('+'+pts+' Close pass')}
+ function near(gap:number){const pts=act.near(run,1-gap);pop('+'+pts+' Close pass')}
  function scare(){run.streak=1;pop('Slow down for people')}
  const pressed=(a:string,b:string)=>Number(held.has(a)||held.has(b))
  function tick(){
  const dt=DRIVE.stepS
  run.t+=dt*CLOCK.minPerS;cooldown-=dt;saveIn-=dt
- if(run.t>=t.S.t+1){t.step();if(screen==='map')show('map')}
+ if(run.t>=t.S.t+1){t.step();minute();if(screen==='map')show('map')}
  if(saveIn<=0)save()
  if(screen)return
  const gas=held.has('Space')?-1:(pressed('KeyS','ArrowDown')?-1:pressed('KeyW','ArrowUp')||Number(input.go)||input.y)
- drive(v,world,gas,pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft')||input.x,bump)
- street.step(v,run.siren,false,bump,near,scare)
- run.km+=Math.abs(v.speed)*dt*.002
- if(run.dest){
- const h:Place=run.dest,p=c.point(h.edge,h.at)
- if(Math.hypot(v.x-p.x,v.z-p.z)<18||run.t-run.sent>run.expected){
- const win=run.t-run.sent<=run.expected
- run.logs.push({now:run.expected,actual:run.t-run.sent,win})
- if(win){run.score+=300;pop('+300 · '+h.name)}else pop('Time up')
- run.dest=null;run.arcs=[];save()
- }
- }
+ if(run.loading||run.receipt||run.doctor){v.speed=0;service(dt);return}
+ const dir=c.point(v.edge,v.at),wrong=!rightOfWay(run)&&v.side*(dir.dx*Math.sin(v.angle)+dir.dz*Math.cos(v.angle))>.5&&v.inside>0
+ drive(v,world,gas,pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft')||input.x,bump,wrong?5:Infinity)
+ street.step(v,run.siren,rightOfWay(run),bump,near,scare,vanOf(run).halfM,siren(run))
+ run.at={edge:v.edge,at:v.at};service(dt)
+ run.stats.km+=Math.abs(v.speed)*dt*.002
  }
  function draw(add:Add){
  street.draw(add)
+ if(run.dest){
+ const p=c.point(run.dest.edge,run.dest.at)
+ add(run.taken?'helper':'nurse',p.x,.14,p.z,street.age*.5)
+ if(run.loading)add('stretcher',p.x+2,.14,p.z,v.angle)
+ }
  for(let i=0;i<2;i++){
  const s=i?1:-1
  U.uLamp.value[i].set(v.x+s*Math.cos(v.angle),v.z-s*Math.sin(v.angle),run.siren?8:0,Math.floor(street.age*2)%2===i?.8:.05)
@@ -122,11 +248,15 @@ async function boot(){
  }
  }
  function update(){
- hud(c,v,clock(run.t),run.score,+run.streak.toFixed(1),[1,1,1,1],run.siren?'Siren on':run.marks+' marks',[['H','Siren'],['M','Map'],['Esc','Pause']],run.arcs)
- $('#trip').innerHTML=run.dest?job(Math.ceil(run.expected-run.t+run.sent),run.dest.name,'Minutes left'):''
- $('#prompt').innerHTML=until>street.age?chip('ink',title(flash)):''
+ const people:Patient[]=run.aboard,p=people[0],q:Call=run.board.find((x:Call)=>x.id===ring),loading=run.loading
+ hud(c,v,clock(run.t),run.score,+run.streak.toFixed(1),[1,1,1,1],run.siren?'Siren on':run.marks+' marks',[['Tab','Calls'],['H','Siren'],['M','Map'],...(p?[['O','Air'],['R','Doors']]:[]),['Esc','Pause']],run.arcs,run.board.map((b:Call)=>[b.triage,Math.max(0,Math.ceil(b.hold-run.t+b.t))]))
+ const dist=distance()
+ $('#trip').innerHTML=run.dest?trip({min:Math.max(0,Math.round((run.eta||0))),title:run.dest.name,line:loading?'Loading · '+Math.ceil(loading.left)+' s':(run.taken?'Pickup · ':'')+Math.round(dist*2)+' m away',ahead:[],vital:p?[vitalAt(p,run.t),minutesLeft(p,run.t)]:null}):''
+ $('#prompt').innerHTML=loading?chip('ink',title('Loading · '+Math.ceil(loading.left)+' s')):run.dest&&dist<24?chip('ink',title(run.taken?'Stop and hold E':'Stop at the door')+(run.taken?button('hold','Load','mustard'):'')):until>street.age?chip('ink',title(flash)):q&&street.age<ringEnd?panel('paper',[4,8],tri(q.triage)+title(textOf(q,c).title)+button('answer','Calls','mustard')+button('wait','Wait')):''
  }
  let ready=false;bind();start();ready=true;show('title')
+ addEventListener('pointerdown',e=>{if((e.target as Element).closest('[data-act="hold"]'))held.add('KeyE')})
+ for(const event of ['pointerup','pointercancel'])addEventListener(event,()=>held.delete('KeyE'))
  $('#touch').insertAdjacentHTML('beforeend','<div class="tapbar row g4">'+button('siren','Siren')+button('pause','Ⅱ')+'</div>')
  const timer=new Timer();timer.connect(document)
  let remaining=0

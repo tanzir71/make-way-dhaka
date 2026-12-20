@@ -18,7 +18,7 @@ export const history=(runs:any[])=>box('Past shifts','<div class="col g6">'+(run
 export function mapPage(c:City,t:Traffic,v:Van,playing:boolean,route:number[]){
  const sheet=document.querySelector('#sheet')!
  const list=c.hospitals.map((h,i)=>{const path=c.way(v,h,d=>t.seconds(d));return button('race:'+i,h.name+' · '+Math.ceil((path?.s||0)*.2)+' min')}).join('')
- sheet.innerHTML='<div class="atlas"><div class="geo"><canvas width="573" height="923"></canvas><span class="t-body">© OpenStreetMap</span></div><div class="col g8 side"><div class="row sp"><h2 class="t-head">Dhaka</h2>'+button('back','Back','teal')+'</div>'+body('Clear · Slow · Jam · Locked','mut')+title(playing?'Race to a hospital':'Hospital times','must')+list+'</div></div>'
+ sheet.innerHTML='<div class="atlas"><div class="geo"><canvas width="573" height="923"></canvas><span class="t-body">© OpenStreetMap</span></div><div class="col g8 side"><div class="row sp"><h2 class="t-head">Dhaka</h2>'+button('back','Back','teal')+'</div>'+body('Clear · Slow · Jam · Locked','mut')+title(playing?'Hospital directions':'Hospital times','must')+list+'</div></div>'
  const canvas=sheet.querySelector('canvas')!
  chart(canvas,c,v,12,3438,5538,undefined,k=>LV[Math.max(...[0,1].map(i=>['clear','slow','jam','locked'].indexOf(t.level(2*k+i))))],route)
  const g=canvas.getContext('2d')!;g.fillStyle='white';g.fillRect(v.x/12-5,v.z/12-5,10,10)
